@@ -214,7 +214,11 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
     nextFollowUpDate:
       clampString(client.nextFollowUpDate, 32) || new Date().toISOString().split('T')[0],
     activity: Array.isArray(client.activity)
-      ? stripUndefined(client.activity.slice(0, 500))
+      ? stripUndefined(
+          client.activity
+            .filter((item) => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
+            .slice(0, 500)
+        )
       : [],
     tags: clampStringArray(client.tags, 30),
   };
@@ -222,7 +226,11 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
   if (client.hasSecondaryContact !== undefined) {
     payload.hasSecondaryContact = Boolean(client.hasSecondaryContact);
   }
-  if (client.secondaryContact && typeof client.secondaryContact === 'object') {
+  if (
+    client.secondaryContact &&
+    typeof client.secondaryContact === 'object' &&
+    !Array.isArray(client.secondaryContact)
+  ) {
     payload.secondaryContact = stripUndefined(client.secondaryContact);
   }
   if (typeof client.primaryLocation === 'string' && client.primaryLocation.trim()) {
@@ -264,19 +272,35 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
   if (typeof client.nextFollowUpNote === 'string') {
     payload.nextFollowUpNote = clampString(client.nextFollowUpNote, 1000);
   }
-  if (client.propertyOfInterest && typeof client.propertyOfInterest === 'object') {
+  if (
+    client.propertyOfInterest &&
+    typeof client.propertyOfInterest === 'object' &&
+    !Array.isArray(client.propertyOfInterest)
+  ) {
     payload.propertyOfInterest = stripUndefined(client.propertyOfInterest);
   }
-  if (client.sellerProperty && typeof client.sellerProperty === 'object') {
+  if (
+    client.sellerProperty &&
+    typeof client.sellerProperty === 'object' &&
+    !Array.isArray(client.sellerProperty)
+  ) {
     const cleanSeller = sanitizeSellerProperty(client.sellerProperty);
     if (cleanSeller) {
       payload.sellerProperty = stripUndefined(cleanSeller);
     }
   }
   if (Array.isArray(client.sentProperties)) {
-    payload.sentProperties = stripUndefined(client.sentProperties.slice(0, 200));
+    payload.sentProperties = stripUndefined(
+      client.sentProperties
+        .filter((item) => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
+        .slice(0, 200)
+    );
   }
-  if (client.underContractDetails && typeof client.underContractDetails === 'object') {
+  if (
+    client.underContractDetails &&
+    typeof client.underContractDetails === 'object' &&
+    !Array.isArray(client.underContractDetails)
+  ) {
     payload.underContractDetails = stripUndefined(client.underContractDetails);
   }
   if (typeof client.avatarUrl === 'string' && client.avatarUrl.trim()) {

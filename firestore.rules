@@ -166,9 +166,7 @@ service cloud.firestore {
         )) &&
         (!('underContractDetails' in data) || data.underContractDetails is map) &&
         isValidOptionalString(data, 'avatarUrl', 1000) &&
-        isValidOptionalBool(data, 'isUnread') &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
+        isValidOptionalBool(data, 'isUnread');
     }
 
     // 4. Users Collection (Private Agent Profiles)
@@ -215,6 +213,20 @@ service cloud.firestore {
         (
           // Action: Update client profile, criteria, or contact details
           incoming().diff(existing()).affectedKeys().hasOnly([
+            'firstName', 'lastName', 'name', 'phone', 'email',
+            'hasSecondaryContact', 'secondaryContact',
+            'type', 'stage', 'priority', 'source',
+            'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
+            'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
+            'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',
+            'criteriaNotes', 'preApproved', 'lenderName', 'nextFollowUpDate',
+            'nextFollowUpNote', 'propertyOfInterest', 'sellerProperty', 'sentProperties',
+            'underContractDetails', 'activity', 'avatarUrl', 'tags',
+            'isUnread', 'lastContactedAt', 'updatedAt'
+          ]) ||
+          // Action: Repair legacy doc missing id or timestamp createdAt (still bound by existing() immutability checks above)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'id', 'createdAt',
             'firstName', 'lastName', 'name', 'phone', 'email',
             'hasSecondaryContact', 'secondaryContact',
             'type', 'stage', 'priority', 'source',
