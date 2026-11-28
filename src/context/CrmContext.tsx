@@ -63,6 +63,12 @@ interface CrmContextType {
       lastContactedAt?: string;
     }
   ) => Client;
+  addClientAsync: (
+    newClientData: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
+      name?: string;
+      lastContactedAt?: string;
+    }
+  ) => Promise<{ client: Client; ok: boolean; error?: string }>;
   updateClient: (id: string, updates: Partial<Client>) => Promise<boolean>;
   deleteClient: (id: string) => void;
   updateStage: (id: string, newStage: ClientStage) => void;
@@ -339,11 +345,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     setUnsavedCriteriaWarningTick((prev) => prev + 1);
   };
 
+  const isLiveCloudReady = () =>
+    Boolean(
+      db &&
+        (isCloudReady ||
+          (auth?.currentUser?.uid === userId && auth.currentUser.emailVerified))
+    );
+
   const setIsAddModalOpen = (open: boolean) => {
-    if (open && selectedClientId && hasUnsavedCriteria) {
-      triggerUnsavedCriteriaWarning();
-      return;
-    }
     setIsAddModalOpenState(open);
   };
 
@@ -370,12 +379,15 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     const flushPendingWrites = async () => {
       if (pendingUpsertIdsRef.current.size === 0) return;
       const ids = Array.from(pendingUpsertIdsRef.current);
-      pendingUpsertIdsRef.current.clear();
       for (const id of ids) {
         const target = clientsRef.current.find((c) => c.id === id);
-        if (!target) continue;
+        if (!target) {
+          pendingUpsertIdsRef.current.delete(id);
+          continue;
+        }
         try {
           await updateClientInFirestore(target, userId);
+          pendingUpsertIdsRef.current.delete(id);
         } catch (err) {
           console.error('Queued Firestore sync failed:', err);
           pendingUpsertIdsRef.current.add(id);
@@ -483,10 +495,8 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     ];
     clientsRef.current = nextClients;
     setClients(nextClients);
-    setSelectedClientId(clientToRestore.id);
-    setRecoverableDrafts((prev) => prev.filter((d) => d.id !== id));
 
-    if (isCloudReady) {
+    if (isLiveCloudReady()) {
       try {
         await updateClientInFirestore(clientToRestore, userId);
         try {
@@ -494,6 +504,8 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         } catch {
           // Ignore storage errors
         }
+        setRecoverableDrafts((prev) => prev.filter((d) => d.id !== id));
+        setSelectedClientId(clientToRestore.id);
         setSyncError(null);
       } catch (err) {
         console.error('Failed to restore client to cloud:', err);
@@ -501,6 +513,8 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       }
     } else {
       pendingUpsertIdsRef.current.add(clientToRestore.id);
+      setRecoverableDrafts((prev) => prev.filter((d) => d.id !== id));
+      setSelectedClientId(clientToRestore.id);
     }
   };
 
@@ -545,11 +559,12 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       return false;
     }
 
-    if (!isCloudReady) {
+    if (!isLiveCloudReady()) {
       pendingUpsertIdsRef.current.add(id);
       return true;
     }
 
+    pendingUpsertIdsRef.current.add(id);
     const pendingCreate = inFlightCreateRef.current.get(id);
     if (pendingCreate) {
       try {
@@ -565,6 +580,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
 
     try {
       await updateClientInFirestore(updatedClient, userId);
+      pendingUpsertIdsRef.current.delete(id);
       setSyncError(null);
       return true;
     } catch (err) {
@@ -574,7 +590,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     }
   };
 
-  const addClient = (
+  const buildNewClientObject = (
     data: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
       name?: string;
       lastContactedAt?: string;
@@ -582,7 +598,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   ): Client => {
     const nowIso = new Date().toISOString();
     const formattedName = formatClientDisplayName(data);
-    const newClient: Client = {
+    return {
       ...data,
       minSqft: data.minSqft && data.minSqft > 0 ? data.minSqft : 500,
       name: formattedName,
@@ -600,12 +616,59 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         },
       ],
     };
+  };
 
+  const addClientAsync = async (
+    data: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
+      name?: string;
+      lastContactedAt?: string;
+    }
+  ): Promise<{ client: Client; ok: boolean; error?: string }> => {
+    const newClient = buildNewClientObject(data);
     const nextClients = [newClient, ...clientsRef.current];
     clientsRef.current = nextClients;
     setClients(nextClients);
 
-    if (isCloudReady) {
+    if (!isLiveCloudReady()) {
+      pendingUpsertIdsRef.current.add(newClient.id);
+      return { client: newClient, ok: true };
+    }
+
+    const createPromise = createClientInFirestore(newClient, userId);
+    inFlightCreateRef.current.set(newClient.id, createPromise);
+    try {
+      await createPromise;
+      pendingUpsertIdsRef.current.delete(newClient.id);
+      setSyncError(null);
+      return { client: newClient, ok: true };
+    } catch (err) {
+      console.error('Firestore create failed:', err);
+      const friendly = extractFriendlyFirestoreError(err);
+      setSyncError(friendly);
+      // Roll back optimistic insertion if cloud rejected creation so user can fix and retry cleanly
+      const rolledBack = clientsRef.current.filter((c) => c.id !== newClient.id);
+      clientsRef.current = rolledBack;
+      setClients(rolledBack);
+      return { client: newClient, ok: false, error: friendly };
+    } finally {
+      if (inFlightCreateRef.current.get(newClient.id) === createPromise) {
+        inFlightCreateRef.current.delete(newClient.id);
+      }
+    }
+  };
+
+  const addClient = (
+    data: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
+      name?: string;
+      lastContactedAt?: string;
+    }
+  ): Client => {
+    const newClient = buildNewClientObject(data);
+    const nextClients = [newClient, ...clientsRef.current];
+    clientsRef.current = nextClients;
+    setClients(nextClients);
+
+    if (isLiveCloudReady()) {
       const createPromise = createClientInFirestore(newClient, userId)
         .catch((err) => {
           console.error('Firestore create failed:', err);
@@ -1144,6 +1207,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         restoreRecoverableDraft,
         dismissRecoverableDraft,
         addClient,
+        addClientAsync,
         updateClient,
         deleteClient,
         updateStage,

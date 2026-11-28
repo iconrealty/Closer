@@ -50,6 +50,12 @@ service cloud.firestore {
         (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 160));
     }
 
+    function isValidServerTimestamp(ts) {
+      return ts is timestamp &&
+        ts >= request.time - duration.value(5, 'm') &&
+        ts <= request.time + duration.value(5, 'm');
+    }
+
     function isValidSellerProperty(sp) {
       return sp is map &&
         sp.keys().hasAll(['address', 'city', 'propertyType', 'beds', 'baths', 'sqft']) &&
@@ -177,15 +183,15 @@ service cloud.firestore {
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        isValidServerTimestamp(incoming().createdAt) &&
+        isValidServerTimestamp(incoming().updatedAt);
       allow update: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
+        isValidServerTimestamp(incoming().updatedAt) &&
         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
       allow delete: if false;
     }
@@ -197,19 +203,19 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(clientId) &&
         isValidClient(incoming(), clientId) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        isValidServerTimestamp(incoming().createdAt) &&
+        isValidServerTimestamp(incoming().updatedAt);
       allow update: if isVerifiedUser() &&
         isValidId(clientId) &&
         existing().ownerId == request.auth.uid &&
         isValidClient(incoming(), clientId) &&
-        (!('id' in existing()) || incoming().id == existing().id) &&
+        (!('id' in existing()) || !(existing().id is string) || existing().id.size() == 0 || incoming().id == existing().id) &&
         incoming().ownerId == existing().ownerId &&
         (
-          (existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
-          (!(existing().createdAt is timestamp) && incoming().createdAt == request.time)
+          ('createdAt' in existing() && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
+          ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && isValidServerTimestamp(incoming().createdAt))
         ) &&
-        incoming().updatedAt == request.time &&
+        isValidServerTimestamp(incoming().updatedAt) &&
         (
           // Action: Update client profile, criteria, or contact details
           incoming().diff(existing()).affectedKeys().hasOnly([

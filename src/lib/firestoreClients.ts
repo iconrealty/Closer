@@ -57,15 +57,15 @@ function clampStringArray(val: unknown, maxItems: number, maxItemLen = 160): str
 function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) {
     return value
-      .filter((item) => item !== undefined)
+      .filter((item) => item !== undefined && !(typeof item === 'number' && !Number.isFinite(item)))
       .map((item) => stripUndefined(item)) as unknown as T;
   }
   if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) {
-        out[k] = stripUndefined(v);
-      }
+      if (v === undefined) continue;
+      if (typeof v === 'number' && !Number.isFinite(v)) continue;
+      out[k] = stripUndefined(v);
     }
     return out as T;
   }
@@ -76,7 +76,7 @@ function finiteNumberOrUndefined(val: unknown): number | undefined {
   return typeof val === 'number' && Number.isFinite(val) ? val : undefined;
 }
 
-function sanitizeSellerProperty(raw: unknown): SellerPropertyInfo | undefined {
+export function sanitizeSellerProperty(raw: unknown): SellerPropertyInfo | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const src = raw as Record<string, unknown>;
   const out: SellerPropertyInfo = {
@@ -166,21 +166,22 @@ function sanitizeSellerProperty(raw: unknown): SellerPropertyInfo | undefined {
   return out;
 }
 
-function buildMutableClientFields(client: Client, userId: string): Record<string, unknown> {
+export function buildMutableClientFields(client: Client, userId: string): Record<string, unknown> {
   const safeId = sanitizeId(client.id);
   const firstName = clampString(client.firstName, 100).trim() || 'Client';
   const lastName = clampString(client.lastName, 100).trim();
-  const formattedName = clampString(
-    formatClientDisplayName({
-      firstName,
-      lastName,
-      hasSecondaryContact: client.hasSecondaryContact,
-      secondaryContact: client.secondaryContact,
-      name: client.name,
-    }),
-    240,
-    firstName
-  );
+  const formattedName =
+    clampString(
+      formatClientDisplayName({
+        firstName,
+        lastName,
+        hasSecondaryContact: client.hasSecondaryContact,
+        secondaryContact: client.secondaryContact,
+        name: client.name,
+      }),
+      240,
+      firstName
+    ).trim() || firstName;
 
   const type = VALID_TYPES.includes(client.type) ? client.type : 'buyer';
   const stage = VALID_STAGES.includes(client.stage) ? client.stage : 'new_lead';
@@ -310,7 +311,128 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
     payload.isUnread = Boolean(client.isUnread);
   }
 
-  return payload;
+  return stripUndefined(payload);
+}
+
+const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
+const ALLOWED_CLIENT_KEYS = new Set([
+  'id',
+  'ownerId',
+  'firstName',
+  'lastName',
+  'name',
+  'phone',
+  'email',
+  'hasSecondaryContact',
+  'secondaryContact',
+  'type',
+  'stage',
+  'priority',
+  'source',
+  'targetPriceMin',
+  'targetPriceMax',
+  'locations',
+  'primaryLocation',
+  'propertyTypes',
+  'bedsMin',
+  'bathsMin',
+  'minSqft',
+  'stories',
+  'garageSpaces',
+  'mustHaves',
+  'timeframe',
+  'preApprovalAmount',
+  'criteriaNotes',
+  'preApproved',
+  'lenderName',
+  'lastContactedAt',
+  'nextFollowUpDate',
+  'nextFollowUpNote',
+  'propertyOfInterest',
+  'sellerProperty',
+  'sentProperties',
+  'underContractDetails',
+  'activity',
+  'avatarUrl',
+  'tags',
+  'isUnread',
+  'createdAt',
+  'updatedAt',
+]);
+
+const REQUIRED_CLIENT_KEYS = [
+  'id',
+  'ownerId',
+  'firstName',
+  'lastName',
+  'name',
+  'phone',
+  'email',
+  'type',
+  'stage',
+  'priority',
+  'source',
+  'targetPriceMin',
+  'targetPriceMax',
+  'locations',
+  'criteriaNotes',
+  'preApproved',
+  'lastContactedAt',
+  'nextFollowUpDate',
+  'activity',
+  'tags',
+];
+
+export function validateMutableClientForRules(
+  payload: Record<string, unknown>,
+  clientId: string,
+  userId: string
+): string | null {
+  for (const reqKey of REQUIRED_CLIENT_KEYS) {
+    if (!(reqKey in payload)) return `Missing required field: ${reqKey}`;
+  }
+  for (const key of Object.keys(payload)) {
+    if (!ALLOWED_CLIENT_KEYS.has(key)) return `Unexpected field: ${key}`;
+  }
+  if (typeof payload.id !== 'string' || payload.id !== clientId || !VALID_ID_REGEX.test(payload.id)) {
+    return 'Invalid client id format';
+  }
+  if (typeof payload.ownerId !== 'string' || payload.ownerId !== userId || !VALID_ID_REGEX.test(payload.ownerId)) {
+    return 'Invalid ownerId';
+  }
+  if (typeof payload.firstName !== 'string' || payload.firstName.length < 1 || payload.firstName.length > 100) {
+    return 'Invalid firstName';
+  }
+  if (typeof payload.lastName !== 'string' || payload.lastName.length > 100) {
+    return 'Invalid lastName';
+  }
+  if (typeof payload.name !== 'string' || payload.name.length < 1 || payload.name.length > 240) {
+    return 'Invalid display name';
+  }
+  if (typeof payload.targetPriceMin !== 'number' || !Number.isFinite(payload.targetPriceMin)) {
+    return 'Invalid targetPriceMin';
+  }
+  if (typeof payload.targetPriceMax !== 'number' || !Number.isFinite(payload.targetPriceMax)) {
+    return 'Invalid targetPriceMax';
+  }
+  if (payload.sellerProperty !== undefined) {
+    const sp = payload.sellerProperty as Record<string, unknown>;
+    if (!sp || typeof sp !== 'object' || Array.isArray(sp)) return 'Invalid sellerProperty object';
+    if (
+      typeof sp.address !== 'string' ||
+      typeof sp.city !== 'string' ||
+      typeof sp.propertyType !== 'string' ||
+      typeof sp.beds !== 'number' ||
+      !Number.isFinite(sp.beds) ||
+      typeof sp.baths !== 'number' ||
+      !Number.isFinite(sp.baths) ||
+      typeof sp.sqft !== 'number' ||
+      !Number.isFinite(sp.sqft)
+    ) {
+      return 'Invalid sellerProperty required fields';
+    }
+  }
+  return null;
 }
 
 export function fromFirestoreClient(data: Record<string, unknown>): Client {
@@ -465,8 +587,13 @@ export async function createClientInFirestore(
   if (!db) return;
   const safeId = sanitizeId(client.id);
   const path = `clients/${safeId}`;
+  const mutable = buildMutableClientFields({ ...client, id: safeId }, userId);
+  const validationError = validateMutableClientForRules(mutable, safeId, userId);
+  if (validationError) {
+    handleFirestoreError(new Error(`Validation failed: ${validationError}`), OperationType.CREATE, path);
+  }
   const payload = {
-    ...buildMutableClientFields({ ...client, id: safeId }, userId),
+    ...mutable,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -487,6 +614,10 @@ export async function updateClientInFirestore(
   const path = `clients/${safeId}`;
   const docRef = doc(db, 'clients', safeId);
   const fullMutable = buildMutableClientFields({ ...client, id: safeId }, userId);
+  const validationError = validateMutableClientForRules(fullMutable, safeId, userId);
+  if (validationError) {
+    handleFirestoreError(new Error(`Validation failed: ${validationError}`), OperationType.UPDATE, path);
+  }
 
   let snap;
   try {
@@ -508,6 +639,28 @@ export async function updateClientInFirestore(
     }
   }
 
+  const existingData = snap.data();
+  const isLegacyRepairNeeded =
+    typeof existingData?.id !== 'string' ||
+    !existingData.id ||
+    !(existingData?.createdAt instanceof Timestamp);
+
+  if (isLegacyRepairNeeded && existingData?.ownerId === userId) {
+    try {
+      await setDoc(docRef, {
+        ...fullMutable,
+        createdAt:
+          existingData?.createdAt instanceof Timestamp
+            ? existingData.createdAt
+            : serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    } catch (repairErr) {
+      handleFirestoreError(repairErr, OperationType.UPDATE, path);
+    }
+  }
+
   const fields = { ...fullMutable };
   // Exclude immutable identity keys on update
   delete fields.id;
@@ -519,7 +672,6 @@ export async function updateClientInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (updateErr) {
-    const existingData = snap.data();
     if (existingData?.ownerId === userId) {
       try {
         await setDoc(docRef, {
@@ -578,8 +730,13 @@ export async function batchImportClientsInFirestore(
       const chunk = clientsToImport.slice(i, i + 450);
       for (const client of chunk) {
         const safeId = sanitizeId(client.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+        const mutable = buildMutableClientFields({ ...client, id: safeId }, userId);
+        const validationError = validateMutableClientForRules(mutable, safeId, userId);
+        if (validationError) {
+          handleFirestoreError(new Error(`Validation failed: ${validationError}`), OperationType.WRITE, `clients/${safeId}`);
+        }
         const payload = {
-          ...buildMutableClientFields({ ...client, id: safeId }, userId),
+          ...mutable,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };

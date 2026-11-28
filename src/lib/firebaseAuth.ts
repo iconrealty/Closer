@@ -46,15 +46,15 @@ const localConfig: FirebaseWebConfig = localConfigModule?.default ?? localConfig
 const envVal = (v: string | undefined) => (typeof v === 'string' ? v.trim() : '');
 
 const resolvedConfig: FirebaseWebConfig = {
-  apiKey: envVal(import.meta.env.VITE_FIREBASE_API_KEY) || localConfig.apiKey,
-  authDomain: envVal(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || localConfig.authDomain,
-  projectId: envVal(import.meta.env.VITE_FIREBASE_PROJECT_ID) || localConfig.projectId,
+  apiKey: localConfig.apiKey || envVal(import.meta.env.VITE_FIREBASE_API_KEY),
+  authDomain: localConfig.authDomain || envVal(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+  projectId: localConfig.projectId || envVal(import.meta.env.VITE_FIREBASE_PROJECT_ID),
   firestoreDatabaseId:
-    envVal(import.meta.env.VITE_FIREBASE_DATABASE_ID) || localConfig.firestoreDatabaseId,
-  storageBucket: envVal(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) || localConfig.storageBucket,
+    localConfig.firestoreDatabaseId || envVal(import.meta.env.VITE_FIREBASE_DATABASE_ID),
+  storageBucket: localConfig.storageBucket || envVal(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
   messagingSenderId:
-    envVal(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) || localConfig.messagingSenderId,
-  appId: envVal(import.meta.env.VITE_FIREBASE_APP_ID) || localConfig.appId,
+    localConfig.messagingSenderId || envVal(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+  appId: localConfig.appId || envVal(import.meta.env.VITE_FIREBASE_APP_ID),
 };
 
 const hasValidConfig = Boolean(resolvedConfig.apiKey && resolvedConfig.projectId);
