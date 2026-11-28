@@ -198,7 +198,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     setTimeout(() => setToastMsg(null), 2400);
   };
 
-  const handleSaveContactInfo = () => {
+  const handleSaveContactInfo = async () => {
     let secondaryContact: SecondaryContact | undefined = undefined;
     if (
       editHasSecondary &&
@@ -216,7 +216,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     const nextFirst = editFirstName.trim() || client.firstName;
     const nextLast = editLastName.trim() || client.lastName;
 
-    updateClient(client.id, {
+    const saved = await updateClient(client.id, {
       firstName: nextFirst,
       lastName: nextLast,
       name: `${nextFirst} ${nextLast}`.trim(),
@@ -228,8 +228,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       secondaryContact,
     });
 
-    setIsEditingContact(false);
-    showToast('Client info updated');
+    if (saved) {
+      setIsEditingContact(false);
+      showToast('Client info updated');
+    }
   };
 
   const handleSaveFollowUp = () => {

@@ -234,6 +234,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const hasMigratedLocalRef = useRef<boolean>(false);
   const pendingUpsertIdsRef = useRef<Set<string>>(new Set());
   const inFlightCreateRef = useRef<Map<string, Promise<void>>>(new Map());
+  const inFlightUpdateRef = useRef<Map<string, Promise<boolean>>>(new Map());
   const explicitlyDeletedIdsRef = useRef<Set<string>>(new Set());
   const [hasLoadedCloudSnapshot, setHasLoadedCloudSnapshot] = useState<boolean>(false);
   const [recoverableDrafts, setRecoverableDrafts] = useState<RecoverableClientDraft[]>([]);
@@ -567,29 +568,44 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     }
 
     pendingUpsertIdsRef.current.add(id);
-    const pendingCreate = inFlightCreateRef.current.get(id);
-    if (pendingCreate) {
-      try {
-        await pendingCreate;
-      } catch {
-        // Handled below via updateClientInFirestore upsert/create fallback
-      }
-      const latest = clientsRef.current.find((c) => c.id === id);
-      if (latest) {
-        updatedClient = latest;
-      }
-    }
+    const prevUpdate = inFlightUpdateRef.current.get(id);
 
-    try {
-      await updateClientInFirestore(updatedClient, userId);
-      pendingUpsertIdsRef.current.delete(id);
-      setSyncError(null);
-      return true;
-    } catch (err) {
-      console.error('Firestore update failed:', err);
-      setSyncError(extractFriendlyFirestoreError(err));
-      return false;
-    }
+    const runUpdate = async (): Promise<boolean> => {
+      if (prevUpdate) {
+        try {
+          await prevUpdate;
+        } catch {
+          // Proceed with latest client state
+        }
+      }
+      const pendingCreate = inFlightCreateRef.current.get(id);
+      if (pendingCreate) {
+        try {
+          await pendingCreate;
+        } catch {
+          // Handled below via updateClientInFirestore upsert/create fallback
+        }
+      }
+      const latest = clientsRef.current.find((c) => c.id === id) || updatedClient!;
+      try {
+        await updateClientInFirestore(latest, userId);
+        pendingUpsertIdsRef.current.delete(id);
+        setSyncError(null);
+        return true;
+      } catch (err) {
+        console.error('Firestore update failed:', err);
+        setSyncError(extractFriendlyFirestoreError(err));
+        return false;
+      }
+    };
+
+    const updatePromise = runUpdate().finally(() => {
+      if (inFlightUpdateRef.current.get(id) === updatePromise) {
+        inFlightUpdateRef.current.delete(id);
+      }
+    });
+    inFlightUpdateRef.current.set(id, updatePromise);
+    return updatePromise;
   };
 
   const buildNewClientObject = (

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   onSnapshot,
   query,
   serverTimestamp,
@@ -397,9 +398,15 @@ function isBoundedStringListForRules(val: unknown, maxItems: number, maxItemLen 
 function buildDiagnosticSummary(
   payload: Record<string, unknown>,
   clientId: string,
-  userId: string
+  userId: string,
+  existingData?: Record<string, unknown>,
+  extraErr?: unknown
 ): Record<string, unknown> {
   const sp = isPlainMap(payload.sellerProperty) ? payload.sellerProperty : null;
+  const existingKeys = existingData ? Object.keys(existingData).sort() : null;
+  const unexpectedExistingKeys = existingKeys
+    ? existingKeys.filter((k) => !ALLOWED_CLIENT_KEYS.has(k))
+    : null;
   return {
     clientId,
     idMatches: payload.id === clientId,
@@ -416,6 +423,16 @@ function buildDiagnosticSummary(
     tagsLen: Array.isArray(payload.tags) ? payload.tags.length : typeof payload.tags,
     activityLen: Array.isArray(payload.activity) ? payload.activity.length : typeof payload.activity,
     sellerPropertyKeys: sp ? Object.keys(sp).sort() : null,
+    existingKeys,
+    unexpectedExistingKeys,
+    existingIdMatches: existingData ? existingData.id === clientId : null,
+    existingOwnerMatches: existingData ? existingData.ownerId === userId : null,
+    existingCreatedAtType: existingData
+      ? existingData.createdAt instanceof Timestamp
+        ? 'Timestamp'
+        : typeof existingData.createdAt
+      : null,
+    priorError: extraErr instanceof Error ? extraErr.message : extraErr ? String(extraErr) : null,
   };
 }
 
@@ -792,9 +809,13 @@ export async function updateClientInFirestore(
 
   let snap;
   try {
-    snap = await getDoc(docRef);
-  } catch (getErr) {
-    handleFirestoreError(getErr, OperationType.GET, path);
+    snap = await getDocFromServer(docRef);
+  } catch (serverErr) {
+    try {
+      snap = await getDoc(docRef);
+    } catch (getErr) {
+      handleFirestoreError(getErr ?? serverErr, OperationType.GET, path);
+    }
   }
 
   if (!snap.exists()) {
@@ -806,16 +827,21 @@ export async function updateClientInFirestore(
       });
       return;
     } catch (createErr) {
-      console.error('Firestore upsert-create diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
+      console.error(
+        'Firestore upsert-create diagnostic:',
+        JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId, undefined, createErr))
+      );
       handleFirestoreError(createErr, OperationType.CREATE, path);
     }
   }
 
   const existingData = snap.data();
+  const existingKeys = existingData ? Object.keys(existingData) : [];
+  const hasUnexpectedExistingKeys = existingKeys.some((k) => !ALLOWED_CLIENT_KEYS.has(k));
   const isLegacyRepairNeeded =
-    typeof existingData?.id !== 'string' ||
-    !existingData.id ||
-    !(existingData?.createdAt instanceof Timestamp);
+    existingData?.id !== safeId ||
+    !(existingData?.createdAt instanceof Timestamp) ||
+    hasUnexpectedExistingKeys;
 
   if (isLegacyRepairNeeded && existingData?.ownerId === userId) {
     try {
@@ -829,7 +855,10 @@ export async function updateClientInFirestore(
       });
       return;
     } catch (repairErr) {
-      console.error('Firestore repair diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
+      console.error(
+        'Firestore repair diagnostic:',
+        JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId, existingData, repairErr))
+      );
       handleFirestoreError(repairErr, OperationType.UPDATE, path);
     }
   }
@@ -857,11 +886,17 @@ export async function updateClientInFirestore(
         });
         return;
       } catch (recoveryErr) {
-        console.error('Firestore recovery diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
+        console.error(
+          'Firestore recovery diagnostic:',
+          JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId, existingData, updateErr))
+        );
         handleFirestoreError(recoveryErr, OperationType.UPDATE, path);
       }
     }
-    console.error('Firestore update diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
+    console.error(
+      'Firestore update diagnostic:',
+      JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId, existingData, updateErr))
+    );
     handleFirestoreError(updateErr, OperationType.UPDATE, path);
   }
 }

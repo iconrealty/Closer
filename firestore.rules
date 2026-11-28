@@ -211,7 +211,7 @@ service cloud.firestore {
         isValidId(clientId) &&
         existing().ownerId == request.auth.uid &&
         isValidClient(incoming(), clientId) &&
-        (!('id' in existing()) || !(existing().id is string) || existing().id.size() == 0 || incoming().id == existing().id) &&
+        (!('id' in existing()) || !(existing().id is string) || existing().id.size() == 0 || existing().id != clientId || incoming().id == existing().id) &&
         incoming().ownerId == existing().ownerId &&
         (
           ('createdAt' in existing() && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
@@ -219,7 +219,7 @@ service cloud.firestore {
         ) &&
         isValidServerTimestamp(incoming().updatedAt) &&
         (
-          // Action: Update client profile, criteria, or contact details
+          // Action: Update client profile, criteria, or property details
           incoming().diff(existing()).affectedKeys().hasOnly([
             'firstName', 'lastName', 'name', 'phone', 'email',
             'hasSecondaryContact', 'secondaryContact',
@@ -232,20 +232,36 @@ service cloud.firestore {
             'underContractDetails', 'activity', 'avatarUrl', 'tags',
             'isUnread', 'lastContactedAt', 'updatedAt'
           ]) ||
-          // Action: Repair legacy doc missing id or timestamp createdAt (still bound by existing() immutability checks above)
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'id', 'createdAt',
-            'firstName', 'lastName', 'name', 'phone', 'email',
-            'hasSecondaryContact', 'secondaryContact',
-            'type', 'stage', 'priority', 'source',
-            'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
-            'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
-            'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',
-            'criteriaNotes', 'preApproved', 'lenderName', 'nextFollowUpDate',
-            'nextFollowUpNote', 'propertyOfInterest', 'sellerProperty', 'sentProperties',
-            'underContractDetails', 'activity', 'avatarUrl', 'tags',
-            'isUnread', 'lastContactedAt', 'updatedAt'
-          ]) ||
+          // Action: Repair or clean legacy doc (e.g. drop deprecated fields or repair missing/mismatched id or non-timestamp createdAt)
+          (
+            incoming().diff(existing()).addedKeys().hasOnly([
+              'id', 'createdAt',
+              'firstName', 'lastName', 'name', 'phone', 'email',
+              'hasSecondaryContact', 'secondaryContact',
+              'type', 'stage', 'priority', 'source',
+              'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
+              'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
+              'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',
+              'criteriaNotes', 'preApproved', 'lenderName', 'nextFollowUpDate',
+              'nextFollowUpNote', 'propertyOfInterest', 'sellerProperty', 'sentProperties',
+              'underContractDetails', 'activity', 'avatarUrl', 'tags',
+              'isUnread', 'lastContactedAt', 'updatedAt'
+            ]) &&
+            incoming().diff(existing()).changedKeys().hasOnly([
+              'id', 'createdAt',
+              'firstName', 'lastName', 'name', 'phone', 'email',
+              'hasSecondaryContact', 'secondaryContact',
+              'type', 'stage', 'priority', 'source',
+              'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
+              'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
+              'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',
+              'criteriaNotes', 'preApproved', 'lenderName', 'nextFollowUpDate',
+              'nextFollowUpNote', 'propertyOfInterest', 'sellerProperty', 'sentProperties',
+              'underContractDetails', 'activity', 'avatarUrl', 'tags',
+              'isUnread', 'lastContactedAt', 'updatedAt'
+            ]) &&
+            !incoming().diff(existing()).removedKeys().hasAny(['id', 'ownerId', 'createdAt'])
+          ) ||
           // Action: Move pipeline stage
           incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'activity', 'updatedAt']) ||
           // Action: Log follow-up or communication
