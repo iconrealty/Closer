@@ -51,9 +51,11 @@ service cloud.firestore {
     }
 
     function isValidServerTimestamp(ts) {
-      return ts is timestamp &&
-        ts >= request.time - duration.value(5, 'm') &&
-        ts <= request.time + duration.value(5, 'm');
+      return ts is timestamp && (
+        ts == request.time ||
+        (ts >= request.time - duration.value(5, 'm') &&
+         ts <= request.time + duration.value(5, 'm'))
+      );
     }
 
     function isValidSellerProperty(sp) {

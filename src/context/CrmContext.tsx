@@ -471,7 +471,9 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
           existingBackup = {};
         }
         clients.forEach((c) => {
-          existingBackup[c.id] = c;
+          if (!inFlightCreateRef.current.has(c.id)) {
+            existingBackup[c.id] = c;
+          }
         });
         localStorage.setItem(backupKey, JSON.stringify(existingBackup));
       }
@@ -645,7 +647,17 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       console.error('Firestore create failed:', err);
       const friendly = extractFriendlyFirestoreError(err);
       setSyncError(friendly);
-      // Roll back optimistic insertion if cloud rejected creation so user can fix and retry cleanly
+      // Roll back optimistic insertion and backup entry if cloud rejected creation so user can fix and retry cleanly
+      try {
+        const rawBackup = localStorage.getItem(backupKey);
+        if (rawBackup) {
+          const parsed = JSON.parse(rawBackup) as Record<string, Client>;
+          delete parsed[newClient.id];
+          localStorage.setItem(backupKey, JSON.stringify(parsed));
+        }
+      } catch {
+        // Ignore storage errors
+      }
       const rolledBack = clientsRef.current.filter((c) => c.id !== newClient.id);
       clientsRef.current = rolledBack;
       setClients(rolledBack);

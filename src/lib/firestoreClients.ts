@@ -12,12 +12,13 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, GoogleSessionUser } from './firebaseAuth';
+import { db, auth, GoogleSessionUser } from './firebaseAuth';
 import { handleFirestoreError, OperationType } from './firestoreError';
 import {
   Client,
   ClientStage,
   ClientType,
+  LEAD_SOURCE_OPTIONS,
   Priority,
   SellerCmaComp,
   SellerPropertyInfo,
@@ -383,6 +384,41 @@ const REQUIRED_CLIENT_KEYS = [
   'tags',
 ];
 
+function isPlainMap(val: unknown): val is Record<string, unknown> {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+function isBoundedStringListForRules(val: unknown, maxItems: number, maxItemLen = 160): boolean {
+  if (!Array.isArray(val) || val.length > maxItems) return false;
+  if (val.length === 0) return true;
+  return typeof val[0] === 'string' && val[0].length <= maxItemLen;
+}
+
+function buildDiagnosticSummary(
+  payload: Record<string, unknown>,
+  clientId: string,
+  userId: string
+): Record<string, unknown> {
+  const sp = isPlainMap(payload.sellerProperty) ? payload.sellerProperty : null;
+  return {
+    clientId,
+    idMatches: payload.id === clientId,
+    ownerMatchesParam: payload.ownerId === userId,
+    ownerMatchesAuthUid: payload.ownerId === auth?.currentUser?.uid,
+    emailVerified: auth?.currentUser?.emailVerified ?? null,
+    keyCount: Object.keys(payload).length,
+    keys: Object.keys(payload).sort(),
+    type: payload.type,
+    stage: payload.stage,
+    priority: payload.priority,
+    source: payload.source,
+    locationsLen: Array.isArray(payload.locations) ? payload.locations.length : typeof payload.locations,
+    tagsLen: Array.isArray(payload.tags) ? payload.tags.length : typeof payload.tags,
+    activityLen: Array.isArray(payload.activity) ? payload.activity.length : typeof payload.activity,
+    sellerPropertyKeys: sp ? Object.keys(sp).sort() : null,
+  };
+}
+
 export function validateMutableClientForRules(
   payload: Record<string, unknown>,
   clientId: string,
@@ -409,27 +445,161 @@ export function validateMutableClientForRules(
   if (typeof payload.name !== 'string' || payload.name.length < 1 || payload.name.length > 240) {
     return 'Invalid display name';
   }
+  if (typeof payload.phone !== 'string' || payload.phone.length > 40) {
+    return 'Invalid phone';
+  }
+  if (typeof payload.email !== 'string' || payload.email.length > 254) {
+    return 'Invalid email';
+  }
+  if (!VALID_TYPES.includes(payload.type as ClientType)) {
+    return `Invalid type: ${String(payload.type)}`;
+  }
+  if (!VALID_STAGES.includes(payload.stage as ClientStage)) {
+    return `Invalid stage: ${String(payload.stage)}`;
+  }
+  if (!VALID_PRIORITIES.includes(payload.priority as Priority)) {
+    return `Invalid priority: ${String(payload.priority)}`;
+  }
+  if (!(LEAD_SOURCE_OPTIONS as readonly string[]).includes(String(payload.source))) {
+    return `Invalid source: ${String(payload.source)}`;
+  }
   if (typeof payload.targetPriceMin !== 'number' || !Number.isFinite(payload.targetPriceMin)) {
     return 'Invalid targetPriceMin';
   }
   if (typeof payload.targetPriceMax !== 'number' || !Number.isFinite(payload.targetPriceMax)) {
     return 'Invalid targetPriceMax';
   }
+  if (!isBoundedStringListForRules(payload.locations, 20, 160)) {
+    return 'Invalid locations list';
+  }
+  if (typeof payload.criteriaNotes !== 'string' || payload.criteriaNotes.length > 5000) {
+    return 'Invalid criteriaNotes';
+  }
+  if (typeof payload.preApproved !== 'boolean') {
+    return 'Invalid preApproved';
+  }
+  if (typeof payload.lastContactedAt !== 'string' || payload.lastContactedAt.length > 64) {
+    return 'Invalid lastContactedAt';
+  }
+  if (typeof payload.nextFollowUpDate !== 'string' || payload.nextFollowUpDate.length > 32) {
+    return 'Invalid nextFollowUpDate';
+  }
+  if (
+    !Array.isArray(payload.activity) ||
+    payload.activity.length > 500 ||
+    (payload.activity.length > 0 && !isPlainMap(payload.activity[0]))
+  ) {
+    return 'Invalid activity list';
+  }
+  if (!isBoundedStringListForRules(payload.tags, 30, 160)) {
+    return 'Invalid tags list';
+  }
+  if (payload.hasSecondaryContact !== undefined && typeof payload.hasSecondaryContact !== 'boolean') {
+    return 'Invalid hasSecondaryContact';
+  }
+  if (payload.secondaryContact !== undefined && !isPlainMap(payload.secondaryContact)) {
+    return 'Invalid secondaryContact';
+  }
+  if (payload.primaryLocation !== undefined && (typeof payload.primaryLocation !== 'string' || payload.primaryLocation.length > 120)) {
+    return 'Invalid primaryLocation';
+  }
+  if (payload.propertyTypes !== undefined && !isBoundedStringListForRules(payload.propertyTypes, 15, 160)) {
+    return 'Invalid propertyTypes';
+  }
+  if (payload.bedsMin !== undefined && (typeof payload.bedsMin !== 'number' || !Number.isFinite(payload.bedsMin))) {
+    return 'Invalid bedsMin';
+  }
+  if (payload.bathsMin !== undefined && (typeof payload.bathsMin !== 'number' || !Number.isFinite(payload.bathsMin))) {
+    return 'Invalid bathsMin';
+  }
+  if (payload.minSqft !== undefined && (typeof payload.minSqft !== 'number' || !Number.isFinite(payload.minSqft))) {
+    return 'Invalid minSqft';
+  }
+  if (payload.stories !== undefined && (typeof payload.stories !== 'string' || payload.stories.length > 60)) {
+    return 'Invalid stories';
+  }
+  if (payload.garageSpaces !== undefined && (typeof payload.garageSpaces !== 'number' || !Number.isFinite(payload.garageSpaces))) {
+    return 'Invalid garageSpaces';
+  }
+  if (payload.mustHaves !== undefined && !isBoundedStringListForRules(payload.mustHaves, 30, 160)) {
+    return 'Invalid mustHaves';
+  }
+  if (payload.timeframe !== undefined && (typeof payload.timeframe !== 'string' || payload.timeframe.length > 120)) {
+    return 'Invalid timeframe';
+  }
+  if (payload.preApprovalAmount !== undefined && (typeof payload.preApprovalAmount !== 'number' || !Number.isFinite(payload.preApprovalAmount))) {
+    return 'Invalid preApprovalAmount';
+  }
+  if (payload.lenderName !== undefined && (typeof payload.lenderName !== 'string' || payload.lenderName.length > 160)) {
+    return 'Invalid lenderName';
+  }
+  if (payload.nextFollowUpNote !== undefined && (typeof payload.nextFollowUpNote !== 'string' || payload.nextFollowUpNote.length > 1000)) {
+    return 'Invalid nextFollowUpNote';
+  }
+  if (payload.propertyOfInterest !== undefined && !isPlainMap(payload.propertyOfInterest)) {
+    return 'Invalid propertyOfInterest';
+  }
+  if (
+    payload.sentProperties !== undefined &&
+    (!Array.isArray(payload.sentProperties) ||
+      payload.sentProperties.length > 200 ||
+      (payload.sentProperties.length > 0 && !isPlainMap(payload.sentProperties[0])))
+  ) {
+    return 'Invalid sentProperties';
+  }
+  if (payload.underContractDetails !== undefined && !isPlainMap(payload.underContractDetails)) {
+    return 'Invalid underContractDetails';
+  }
+  if (payload.avatarUrl !== undefined && (typeof payload.avatarUrl !== 'string' || payload.avatarUrl.length > 1000)) {
+    return 'Invalid avatarUrl';
+  }
+  if (payload.isUnread !== undefined && typeof payload.isUnread !== 'boolean') {
+    return 'Invalid isUnread';
+  }
+
   if (payload.sellerProperty !== undefined) {
-    const sp = payload.sellerProperty as Record<string, unknown>;
-    if (!sp || typeof sp !== 'object' || Array.isArray(sp)) return 'Invalid sellerProperty object';
+    const sp = payload.sellerProperty;
+    if (!isPlainMap(sp)) return 'Invalid sellerProperty object';
+    const ALLOWED_SELLER_KEYS = new Set([
+      'address', 'city', 'state', 'zipCode', 'propertyType', 'beds', 'baths',
+      'sqft', 'lotSize', 'yearBuilt', 'stories', 'garageSpaces', 'condition',
+      'upgradesAndFeatures', 'reasonForSelling', 'desiredTimeline',
+      'competitivePrice', 'marketPrice', 'aspirationalPrice',
+      'cmaSummary', 'cmaTalkingPoints', 'cmaComps',
+    ]);
+    for (const k of Object.keys(sp)) {
+      if (!ALLOWED_SELLER_KEYS.has(k)) return `Unexpected sellerProperty field: ${k}`;
+    }
     if (
-      typeof sp.address !== 'string' ||
-      typeof sp.city !== 'string' ||
-      typeof sp.propertyType !== 'string' ||
-      typeof sp.beds !== 'number' ||
-      !Number.isFinite(sp.beds) ||
-      typeof sp.baths !== 'number' ||
-      !Number.isFinite(sp.baths) ||
-      typeof sp.sqft !== 'number' ||
-      !Number.isFinite(sp.sqft)
+      typeof sp.address !== 'string' || sp.address.length > 240 ||
+      typeof sp.city !== 'string' || sp.city.length > 120 ||
+      typeof sp.propertyType !== 'string' || sp.propertyType.length > 60 ||
+      typeof sp.beds !== 'number' || !Number.isFinite(sp.beds) ||
+      typeof sp.baths !== 'number' || !Number.isFinite(sp.baths) ||
+      typeof sp.sqft !== 'number' || !Number.isFinite(sp.sqft)
     ) {
       return 'Invalid sellerProperty required fields';
+    }
+    if (sp.state !== undefined && (typeof sp.state !== 'string' || sp.state.length > 40)) return 'Invalid sellerProperty.state';
+    if (sp.zipCode !== undefined && (typeof sp.zipCode !== 'string' || sp.zipCode.length > 20)) return 'Invalid sellerProperty.zipCode';
+    if (sp.lotSize !== undefined && (typeof sp.lotSize !== 'string' || sp.lotSize.length > 80)) return 'Invalid sellerProperty.lotSize';
+    if (sp.yearBuilt !== undefined && (typeof sp.yearBuilt !== 'number' || !Number.isFinite(sp.yearBuilt))) return 'Invalid sellerProperty.yearBuilt';
+    if (sp.stories !== undefined && (typeof sp.stories !== 'string' || sp.stories.length > 60)) return 'Invalid sellerProperty.stories';
+    if (sp.garageSpaces !== undefined && (typeof sp.garageSpaces !== 'string' || sp.garageSpaces.length > 40)) return 'Invalid sellerProperty.garageSpaces';
+    if (sp.condition !== undefined && (typeof sp.condition !== 'string' || sp.condition.length > 80)) return 'Invalid sellerProperty.condition';
+    if (sp.upgradesAndFeatures !== undefined && (typeof sp.upgradesAndFeatures !== 'string' || sp.upgradesAndFeatures.length > 3000)) return 'Invalid sellerProperty.upgradesAndFeatures';
+    if (sp.reasonForSelling !== undefined && (typeof sp.reasonForSelling !== 'string' || sp.reasonForSelling.length > 1500)) return 'Invalid sellerProperty.reasonForSelling';
+    if (sp.desiredTimeline !== undefined && (typeof sp.desiredTimeline !== 'string' || sp.desiredTimeline.length > 120)) return 'Invalid sellerProperty.desiredTimeline';
+    if (sp.competitivePrice !== undefined && (typeof sp.competitivePrice !== 'number' || !Number.isFinite(sp.competitivePrice))) return 'Invalid sellerProperty.competitivePrice';
+    if (sp.marketPrice !== undefined && (typeof sp.marketPrice !== 'number' || !Number.isFinite(sp.marketPrice))) return 'Invalid sellerProperty.marketPrice';
+    if (sp.aspirationalPrice !== undefined && (typeof sp.aspirationalPrice !== 'number' || !Number.isFinite(sp.aspirationalPrice))) return 'Invalid sellerProperty.aspirationalPrice';
+    if (sp.cmaSummary !== undefined && (typeof sp.cmaSummary !== 'string' || sp.cmaSummary.length > 6000)) return 'Invalid sellerProperty.cmaSummary';
+    if (sp.cmaTalkingPoints !== undefined && !isBoundedStringListForRules(sp.cmaTalkingPoints, 12, 400)) return 'Invalid sellerProperty.cmaTalkingPoints';
+    if (
+      sp.cmaComps !== undefined &&
+      (!Array.isArray(sp.cmaComps) || sp.cmaComps.length > 25 || (sp.cmaComps.length > 0 && !isPlainMap(sp.cmaComps[0])))
+    ) {
+      return 'Invalid sellerProperty.cmaComps';
     }
   }
   return null;
@@ -601,6 +771,7 @@ export async function createClientInFirestore(
   try {
     await setDoc(doc(db, 'clients', safeId), payload);
   } catch (error) {
+    console.error('Firestore create diagnostic:', JSON.stringify(buildDiagnosticSummary(mutable, safeId, userId)));
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -635,6 +806,7 @@ export async function updateClientInFirestore(
       });
       return;
     } catch (createErr) {
+      console.error('Firestore upsert-create diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
       handleFirestoreError(createErr, OperationType.CREATE, path);
     }
   }
@@ -657,6 +829,7 @@ export async function updateClientInFirestore(
       });
       return;
     } catch (repairErr) {
+      console.error('Firestore repair diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
       handleFirestoreError(repairErr, OperationType.UPDATE, path);
     }
   }
@@ -684,9 +857,11 @@ export async function updateClientInFirestore(
         });
         return;
       } catch (recoveryErr) {
+        console.error('Firestore recovery diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
         handleFirestoreError(recoveryErr, OperationType.UPDATE, path);
       }
     }
+    console.error('Firestore update diagnostic:', JSON.stringify(buildDiagnosticSummary(fullMutable, safeId, userId)));
     handleFirestoreError(updateErr, OperationType.UPDATE, path);
   }
 }
