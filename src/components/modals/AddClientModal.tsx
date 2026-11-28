@@ -10,7 +10,7 @@ interface AddClientModalProps {
 }
 
 export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClientAdded }) => {
-  const { addClientAsync } = useCrm();
+  const { addClient } = useCrm();
 
   // Primary Client State (Separated First & Last Name)
   const [firstName, setFirstName] = useState('');
@@ -52,138 +52,99 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
   const [sellerSqft, setSellerSqft] = useState('1,800');
 
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
     if (!firstName.trim() || !lastName.trim() || !phone.trim()) {
       setFormError('Please provide at least a First Name, Last Name, and Phone Number.');
       return;
     }
     setFormError(null);
-    setIsSubmitting(true);
 
-    try {
-      const locations = locationsInput
-        .split(',')
-        .map((l) => l.trim())
-        .filter(Boolean);
+    const locations = locationsInput
+      .split(',')
+      .map((l) => l.trim())
+      .filter(Boolean);
 
-      let secondaryContact: SecondaryContact | undefined = undefined;
-      if (hasSecondaryContact && (secFirstName.trim() || secLastName.trim())) {
-        secondaryContact = {
-          firstName: secFirstName.trim(),
-          lastName: secLastName.trim() || lastName.trim(),
-          phone: secPhone.trim(),
-          email: secEmail.trim(),
-          relationship: secRelationship.trim(),
-        };
-      }
-
-      const safeMin =
-        type === 'seller'
-          ? 0
-          : Number.isFinite(targetPriceMin)
-          ? Math.max(0, targetPriceMin)
-          : 400000;
-      const safeMax =
-        type === 'seller'
-          ? 0
-          : Number.isFinite(targetPriceMax)
-          ? Math.max(safeMin, targetPriceMax)
-          : Math.max(safeMin, 600000);
-
-      const parsedSellerSqft = Number(sellerSqft.replace(/\D/g, '')) || 1800;
-      const safeSellerBeds =
-        Number.isFinite(sellerBeds) && sellerBeds >= 0 ? sellerBeds : 3;
-      const safeSellerBaths =
-        Number.isFinite(sellerBaths) && sellerBaths >= 0 ? sellerBaths : 2;
-      const sellerCityClean = sellerCity.trim() || locations[0] || '';
-      const sellerProperty =
-        type === 'seller' || type === 'buyer_seller'
-          ? {
-              address: sellerAddress.trim(),
-              city: sellerCityClean,
-              state: 'CA',
-              propertyType: sellerPropType || 'Single Family',
-              beds: safeSellerBeds,
-              baths: safeSellerBaths,
-              sqft: parsedSellerSqft,
-              reasonForSelling: criteriaNotes.trim() || undefined,
-            }
-          : undefined;
-
-      const resolvedLocations =
-        type === 'seller'
-          ? sellerCityClean
-            ? [sellerCityClean]
-            : []
-          : locations.length > 0
-          ? locations
-          : ['Metropolitan Area'];
-
-      const safeFirstSlug = firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'client';
-      const safeLastSlug = lastName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-      const fallbackEmail = safeLastSlug
-        ? `${safeFirstSlug}.${safeLastSlug}@gmail.com`
-        : `${safeFirstSlug}@gmail.com`;
-
-      const parsedLastContact = lastContactedDate
-        ? new Date(`${lastContactedDate}T12:00:00`)
-        : new Date();
-      const safeLastContactIso = Number.isNaN(parsedLastContact.getTime())
-        ? new Date().toISOString()
-        : parsedLastContact.toISOString();
-      const safeNextFollowUpDate =
-        nextFollowUpDate || new Date().toISOString().split('T')[0];
-
-      const result = await addClientAsync({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        phone: phone.trim(),
-        email: email.trim() || fallbackEmail,
-        hasSecondaryContact: !!secondaryContact,
-        secondaryContact,
-        type,
-        stage,
-        priority,
-        source,
-        targetPriceMin: safeMin,
-        targetPriceMax: safeMax,
-        minSqft: 500,
-        locations: resolvedLocations,
-        primaryLocation: resolvedLocations[0],
-        sellerProperty,
-        criteriaNotes: criteriaNotes.trim(),
-        preApproved,
-        lenderName: preApproved ? lenderName.trim() : undefined,
-        nextFollowUpDate: safeNextFollowUpDate,
-        nextFollowUpNote: nextFollowUpNote.trim(),
-        lastContactedAt: safeLastContactIso,
-        tags: [priority === 'hot' ? 'Hot Lead' : 'Active Pipeline', type],
-      });
-
-      if (!result.ok) {
-        setFormError(
-          result.error || 'Could not save client to your cloud database. Please try again.'
-        );
-        return;
-      }
-
-      if (onClientAdded) {
-        onClientAdded(result.client);
-      }
-      onClose();
-    } catch (err) {
-      setFormError(
-        err instanceof Error
-          ? err.message
-          : 'Could not save client. Please check your entries and try again.'
-      );
-    } finally {
-      setIsSubmitting(false);
+    let secondaryContact: SecondaryContact | undefined = undefined;
+    if (hasSecondaryContact && (secFirstName.trim() || secLastName.trim())) {
+      secondaryContact = {
+        firstName: secFirstName.trim(),
+        lastName: secLastName.trim() || lastName.trim(),
+        phone: secPhone.trim(),
+        email: secEmail.trim(),
+        relationship: secRelationship.trim(),
+      };
     }
+
+    const safeMin =
+      type === 'seller'
+        ? 0
+        : Number.isFinite(targetPriceMin)
+        ? Math.max(0, targetPriceMin)
+        : 400000;
+    const safeMax =
+      type === 'seller'
+        ? 0
+        : Number.isFinite(targetPriceMax)
+        ? Math.max(safeMin, targetPriceMax)
+        : Math.max(safeMin, 600000);
+
+    const parsedSellerSqft = Number(sellerSqft.replace(/\D/g, '')) || 1800;
+    const sellerCityClean = sellerCity.trim() || locations[0] || '';
+    const sellerProperty =
+      type === 'seller' || type === 'buyer_seller'
+        ? {
+            address: sellerAddress.trim(),
+            city: sellerCityClean,
+            state: 'CA',
+            propertyType: sellerPropType || 'Single Family',
+            beds: sellerBeds || 3,
+            baths: sellerBaths || 2,
+            sqft: parsedSellerSqft,
+            reasonForSelling: criteriaNotes.trim() || undefined,
+          }
+        : undefined;
+
+    const resolvedLocations =
+      type === 'seller'
+        ? sellerCityClean
+          ? [sellerCityClean]
+          : []
+        : locations.length > 0
+        ? locations
+        : ['Metropolitan Area'];
+
+    const newClient = addClient({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phone: phone.trim(),
+      email: email.trim() || `${firstName.toLowerCase()}.${lastName.toLowerCase()}@gmail.com`,
+      hasSecondaryContact: !!secondaryContact,
+      secondaryContact,
+      type,
+      stage,
+      priority,
+      source,
+      targetPriceMin: safeMin,
+      targetPriceMax: safeMax,
+      minSqft: 500,
+      locations: resolvedLocations,
+      primaryLocation: resolvedLocations[0],
+      sellerProperty,
+      criteriaNotes: criteriaNotes.trim(),
+      preApproved,
+      lenderName: preApproved ? lenderName.trim() : undefined,
+      nextFollowUpDate,
+      nextFollowUpNote: nextFollowUpNote.trim(),
+      lastContactedAt: new Date(lastContactedDate + 'T12:00:00').toISOString(),
+      tags: [priority === 'hot' ? 'Hot Lead' : 'Active Pipeline', type],
+    });
+
+    if (onClientAdded) {
+      onClientAdded(newClient);
+    }
+    onClose();
   };
 
   return (
@@ -446,7 +407,7 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
             </div>
           </div>
 
-          {(type === 'seller' || type === 'buyer_seller') && (
+          {type === 'seller' ? (
             <div className="bg-tan-50 border border-tan-200 rounded-xl sm:rounded-lg p-3.5 space-y-3">
               <span className="text-xs sm:text-[11px] font-bold text-olive-900 uppercase tracking-wider block">
                 Seller Subject Property Information
@@ -497,7 +458,6 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
                   <input
                     type="number"
                     min="0"
-                    step="any"
                     value={sellerBeds}
                     onChange={(e) => setSellerBeds(Number(e.target.value))}
                     className="w-full min-h-[40px] sm:min-h-0 bg-cream border border-tan-300 rounded-lg sm:rounded px-2.5 py-1.5 text-base sm:text-xs text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
@@ -508,7 +468,7 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
                   <input
                     type="number"
                     min="0"
-                    step="any"
+                    step="0.5"
                     value={sellerBaths}
                     onChange={(e) => setSellerBaths(Number(e.target.value))}
                     className="w-full min-h-[40px] sm:min-h-0 bg-cream border border-tan-300 rounded-lg sm:rounded px-2.5 py-1.5 text-base sm:text-xs text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
@@ -529,14 +489,12 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
                 </div>
               </div>
             </div>
-          )}
-
-          {type !== 'seller' && (
+          ) : (
             <>
               {/* Linear Budget Range Slider with Dots */}
               <div className="bg-tan-50 border border-tan-200 rounded-xl sm:rounded-lg p-3.5 space-y-2">
                 <span className="text-xs sm:text-[11px] font-bold text-olive-900 uppercase tracking-wider block">
-                  {type === 'buyer_seller' ? 'Purchase Budget Range (Min – Max)' : 'Budget Range (Min – Max)'}
+                  Budget Range (Min – Max)
                 </span>
                 <BudgetRangeSlider
                   min={targetPriceMin}
@@ -625,17 +583,15 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
             <button
               type="button"
               onClick={onClose}
-              disabled={isSubmitting}
-              className="min-h-[46px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded border border-tan-200 sm:border-0 text-tan-600 hover:text-olive-900 font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="min-h-[46px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded border border-tan-200 sm:border-0 text-tan-600 hover:text-olive-900 font-medium transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="min-h-[48px] sm:min-h-0 px-5 py-3 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded transition-colors cursor-pointer disabled:opacity-70 disabled:cursor-wait"
+              className="min-h-[48px] sm:min-h-0 px-5 py-3 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded transition-colors cursor-pointer"
             >
-              {isSubmitting ? 'Saving...' : 'Save Client to CRM'}
+              Save Client to CRM
             </button>
           </div>
         </form>

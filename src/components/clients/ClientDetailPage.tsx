@@ -31,7 +31,6 @@ import {
   Star,
   Check,
   AlertTriangle,
-  MapPin,
 } from 'lucide-react';
 
 interface ClientDetailPageProps {
@@ -73,8 +72,6 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     hasUnsavedCriteria,
     unsavedCriteriaWarningTick,
     triggerUnsavedCriteriaWarning,
-    syncError,
-    clearSyncError,
   } = useCrm();
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -198,7 +195,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     setTimeout(() => setToastMsg(null), 2400);
   };
 
-  const handleSaveContactInfo = async () => {
+  const handleSaveContactInfo = () => {
     let secondaryContact: SecondaryContact | undefined = undefined;
     if (
       editHasSecondary &&
@@ -216,7 +213,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     const nextFirst = editFirstName.trim() || client.firstName;
     const nextLast = editLastName.trim() || client.lastName;
 
-    const saved = await updateClient(client.id, {
+    updateClient(client.id, {
       firstName: nextFirst,
       lastName: nextLast,
       name: `${nextFirst} ${nextLast}`.trim(),
@@ -228,10 +225,8 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       secondaryContact,
     });
 
-    if (saved) {
-      setIsEditingContact(false);
-      showToast('Client info updated');
-    }
+    setIsEditingContact(false);
+    showToast('Client info updated');
   };
 
   const handleSaveFollowUp = () => {
@@ -289,24 +284,6 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             onClick={() => setShowUnsavedBanner(false)}
             className="text-rust-100 hover:text-cream cursor-pointer px-1 shrink-0"
             aria-label="Dismiss warning"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* Cloud Sync Error Banner */}
-      {syncError && (
-        <div className="no-print bg-rust-700 text-cream text-xs px-5 py-2.5 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 shadow-xs">
-          <span className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="w-4 h-4 text-amber-200 shrink-0" />
-            <span>{syncError}</span>
-          </span>
-          <button
-            type="button"
-            onClick={clearSyncError}
-            className="text-rust-100 hover:text-cream cursor-pointer px-1 shrink-0"
-            aria-label="Dismiss sync error"
           >
             ✕
           </button>
@@ -534,33 +511,6 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                     )}
                   </div>
                 )}
-
-                {/* Seller Subject Property Address Line */}
-                {(client.type === 'seller' || client.type === 'buyer_seller') && (() => {
-                  const sp = client.sellerProperty;
-                  const fullAddr = [
-                    sp?.address,
-                    sp?.city,
-                    [sp?.state, sp?.zipCode].filter(Boolean).join(' '),
-                  ]
-                    .filter((part) => Boolean(part && String(part).trim()))
-                    .join(', ');
-
-                  return (
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTab('seller_property')}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8F8F1] hover:bg-cream border border-[#D5DDD2] text-xs font-semibold text-[#244B52] transition-colors cursor-pointer"
-                      >
-                        <MapPin className="w-3.5 h-3.5 text-[#A27B4D] shrink-0" />
-                        <span>
-                          {fullAddr || 'No listing address saved yet — click to add'}
-                        </span>
-                      </button>
-                    </div>
-                  );
-                })()}
               </div>
             </div>
 

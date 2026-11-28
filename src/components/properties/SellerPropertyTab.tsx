@@ -73,67 +73,40 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     setHasUnsavedCriteria,
     unsavedCriteriaWarningTick,
     triggerUnsavedCriteriaWarning,
-    syncError,
-    clearSyncError,
   } = useCrm();
 
   const topBarRef = useRef<HTMLDivElement>(null);
 
-  const draftStorageKey = `closer_seller_draft_v1_${client.id}`;
-
-  const readDraftFromSession = (): Partial<SellerPropertyInfo> | null => {
-    try {
-      const raw = sessionStorage.getItem(draftStorageKey);
-      if (!raw) return null;
-      return JSON.parse(raw) as Partial<SellerPropertyInfo>;
-    } catch {
-      return null;
-    }
-  };
-
-  const clearDraftFromSession = () => {
-    try {
-      sessionStorage.removeItem(draftStorageKey);
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
   const getInitialProperty = (): SellerPropertyInfo => {
     const sp = client.sellerProperty;
-    const draft = readDraftFromSession();
     const fallbackCity =
       client.primaryLocation ||
       (client.locations && client.locations[0] !== 'Metropolitan Area' ? client.locations[0] : '') ||
       '';
     return {
-      address: draft?.address ?? sp?.address ?? '',
-      city: draft?.city ?? sp?.city ?? fallbackCity,
-      state: draft?.state ?? sp?.state ?? 'CA',
-      zipCode: draft?.zipCode ?? sp?.zipCode ?? '',
-      propertyType: draft?.propertyType ?? sp?.propertyType ?? client.propertyTypes?.[0] ?? 'Single Family',
-      beds: draft?.beds ?? sp?.beds ?? client.bedsMin ?? 3,
-      baths: draft?.baths ?? sp?.baths ?? client.bathsMin ?? 2,
-      sqft:
-        draft?.sqft ??
-        sp?.sqft ??
-        (client.minSqft && client.minSqft > 500 ? client.minSqft : 1800),
-      lotSize: draft?.lotSize ?? sp?.lotSize ?? '',
-      yearBuilt: draft?.yearBuilt ?? sp?.yearBuilt,
-      stories: draft?.stories ?? sp?.stories ?? client.stories ?? 'Any',
-      garageSpaces: draft?.garageSpaces ?? sp?.garageSpaces ?? '',
-      condition: draft?.condition ?? sp?.condition ?? 'Well-Maintained',
-      upgradesAndFeatures: draft?.upgradesAndFeatures ?? sp?.upgradesAndFeatures ?? '',
-      reasonForSelling: draft?.reasonForSelling ?? sp?.reasonForSelling ?? client.criteriaNotes ?? '',
-      desiredTimeline: draft?.desiredTimeline ?? sp?.desiredTimeline ?? client.timeframe ?? '',
-      competitivePrice: draft?.competitivePrice ?? sp?.competitivePrice,
-      marketPrice: draft?.marketPrice ?? sp?.marketPrice,
-      aspirationalPrice: draft?.aspirationalPrice ?? sp?.aspirationalPrice,
+      address: sp?.address || '',
+      city: sp?.city || fallbackCity,
+      state: sp?.state || 'CA',
+      zipCode: sp?.zipCode || '',
+      propertyType: sp?.propertyType || client.propertyTypes?.[0] || 'Single Family',
+      beds: sp?.beds ?? client.bedsMin ?? 3,
+      baths: sp?.baths ?? client.bathsMin ?? 2,
+      sqft: sp?.sqft ?? (client.minSqft && client.minSqft > 500 ? client.minSqft : 1800),
+      lotSize: sp?.lotSize || '',
+      yearBuilt: sp?.yearBuilt,
+      stories: sp?.stories || client.stories || 'Any',
+      garageSpaces: sp?.garageSpaces || '',
+      condition: sp?.condition || 'Well-Maintained',
+      upgradesAndFeatures: sp?.upgradesAndFeatures || '',
+      reasonForSelling: sp?.reasonForSelling ?? client.criteriaNotes ?? '',
+      desiredTimeline: sp?.desiredTimeline || client.timeframe || '',
+      competitivePrice: sp?.competitivePrice,
+      marketPrice: sp?.marketPrice,
+      aspirationalPrice: sp?.aspirationalPrice,
     };
   };
 
   const initial = getInitialProperty();
-  const [hasStoredDraft] = useState<boolean>(() => Boolean(readDraftFromSession()));
   const [address, setAddress] = useState(initial.address);
   const [city, setCity] = useState(initial.city);
   const [stateCode, setStateCode] = useState(initial.state || 'CA');
@@ -163,88 +136,41 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     formatWithCommas(initial.aspirationalPrice)
   );
 
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(hasStoredDraft);
-  const [isSaving, setIsSaving] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [unsavedWarningMsg, setUnsavedWarningMsg] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [showPromptPreview, setShowPromptPreview] = useState(false);
 
-  const applySavedClientFields = () => {
-    const sp = client.sellerProperty;
-    const fallbackCity =
-      client.primaryLocation ||
-      (client.locations && client.locations[0] !== 'Metropolitan Area' ? client.locations[0] : '') ||
-      '';
-    setAddress(sp?.address || '');
-    setCity(sp?.city || fallbackCity);
-    setStateCode(sp?.state || 'CA');
-    setZipCode(sp?.zipCode || '');
-    setPropertyType(sp?.propertyType || client.propertyTypes?.[0] || 'Single Family');
-    setBeds(sp?.beds ?? client.bedsMin ?? 3);
-    setBaths(sp?.baths ?? client.bathsMin ?? 2);
-    setSqftInput(
-      formatWithCommas(sp?.sqft ?? (client.minSqft && client.minSqft > 500 ? client.minSqft : 1800))
-    );
-    setLotSize(sp?.lotSize || '');
-    setYearBuiltInput(sp?.yearBuilt ? String(sp.yearBuilt) : '');
-    setStories(sp?.stories || client.stories || 'Any');
-    setGarageSpaces(sp?.garageSpaces || '');
-    setCondition(sp?.condition || 'Well-Maintained');
-    setUpgradesAndFeatures(sp?.upgradesAndFeatures || '');
-    setReasonForSelling(sp?.reasonForSelling ?? client.criteriaNotes ?? '');
-    setDesiredTimeline(sp?.desiredTimeline || client.timeframe || '');
-    setCompetitiveInput(formatWithCommas(sp?.competitivePrice));
-    setMarketInput(formatWithCommas(sp?.marketPrice));
-    setAspirationalInput(formatWithCommas(sp?.aspirationalPrice));
-  };
-
   const resetDraftFromClient = () => {
-    clearDraftFromSession();
-    applySavedClientFields();
+    const next = getInitialProperty();
+    setAddress(next.address);
+    setCity(next.city);
+    setStateCode(next.state || 'CA');
+    setZipCode(next.zipCode || '');
+    setPropertyType(next.propertyType);
+    setBeds(next.beds);
+    setBaths(next.baths);
+    setSqftInput(formatWithCommas(next.sqft));
+    setLotSize(next.lotSize || '');
+    setYearBuiltInput(next.yearBuilt ? String(next.yearBuilt) : '');
+    setStories(next.stories || 'Any');
+    setGarageSpaces(next.garageSpaces || '');
+    setCondition(next.condition || 'Well-Maintained');
+    setUpgradesAndFeatures(next.upgradesAndFeatures || '');
+    setReasonForSelling(next.reasonForSelling || '');
+    setDesiredTimeline(next.desiredTimeline || '');
+    setCompetitiveInput(formatWithCommas(next.competitivePrice));
+    setMarketInput(formatWithCommas(next.marketPrice));
+    setAspirationalInput(formatWithCommas(next.aspirationalPrice));
     setHasUnsavedChanges(false);
     setHasUnsavedCriteria(false);
     setUnsavedWarningMsg(null);
   };
 
   useEffect(() => {
-    const draft = readDraftFromSession();
-    if (draft) {
-      const next = getInitialProperty();
-      setAddress(next.address);
-      setCity(next.city);
-      setStateCode(next.state || 'CA');
-      setZipCode(next.zipCode || '');
-      setPropertyType(next.propertyType);
-      setBeds(next.beds);
-      setBaths(next.baths);
-      setSqftInput(formatWithCommas(next.sqft));
-      setLotSize(next.lotSize || '');
-      setYearBuiltInput(next.yearBuilt ? String(next.yearBuilt) : '');
-      setStories(next.stories || 'Any');
-      setGarageSpaces(next.garageSpaces || '');
-      setCondition(next.condition || 'Well-Maintained');
-      setUpgradesAndFeatures(next.upgradesAndFeatures || '');
-      setReasonForSelling(next.reasonForSelling || '');
-      setDesiredTimeline(next.desiredTimeline || '');
-      setCompetitiveInput(formatWithCommas(next.competitivePrice));
-      setMarketInput(formatWithCommas(next.marketPrice));
-      setAspirationalInput(formatWithCommas(next.aspirationalPrice));
-      setHasUnsavedChanges(true);
-      setHasUnsavedCriteria(true);
-    } else {
-      applySavedClientFields();
-      setHasUnsavedChanges(false);
-      setHasUnsavedCriteria(false);
-      setUnsavedWarningMsg(null);
-    }
+    resetDraftFromClient();
   }, [client.id]);
-
-  // Keep form synced with incoming Firestore updates (or Live CMA edits) when not actively dirty
-  useEffect(() => {
-    if (hasUnsavedChanges) return;
-    applySavedClientFields();
-  }, [client.sellerProperty, client.primaryLocation, hasUnsavedChanges]);
 
   useEffect(() => {
     return () => {
@@ -331,42 +257,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     return payload;
   };
 
-  // Persist dirty draft in sessionStorage so accidental page reload doesn't lose entered address
-  useEffect(() => {
-    if (!hasUnsavedChanges) return;
-    try {
-      const draft = buildPropertyPayload();
-      sessionStorage.setItem(draftStorageKey, JSON.stringify(draft));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [
-    hasUnsavedChanges,
-    draftStorageKey,
-    address,
-    city,
-    stateCode,
-    zipCode,
-    propertyType,
-    beds,
-    baths,
-    sqftInput,
-    lotSize,
-    yearBuiltInput,
-    stories,
-    garageSpaces,
-    condition,
-    upgradesAndFeatures,
-    reasonForSelling,
-    desiredTimeline,
-    competitiveInput,
-    marketInput,
-    aspirationalInput,
-  ]);
-
-  const handleSaveProperty = async () => {
-    if (isSaving) return;
-    setIsSaving(true);
+  const handleSaveProperty = () => {
     const sellerProperty = buildPropertyPayload();
     const minBudget = sellerProperty.competitivePrice || sellerProperty.marketPrice || client.targetPriceMin;
     const maxBudget = sellerProperty.aspirationalPrice || sellerProperty.marketPrice || client.targetPriceMax;
@@ -388,21 +279,13 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       }
     }
 
-    const saved = await updateClient(client.id, updates);
-    setIsSaving(false);
+    updateClient(client.id, updates);
 
-    if (saved) {
-      clearDraftFromSession();
-      setHasUnsavedChanges(false);
-      setHasUnsavedCriteria(false);
-      setUnsavedWarningMsg(null);
-      setSaveSuccessMsg('Property information saved! You can now run the CMA search in ChatGPT.');
-      setTimeout(() => setSaveSuccessMsg(null), 3500);
-    } else {
-      setUnsavedWarningMsg(
-        'Could not save property info to your cloud database. See the error details above.'
-      );
-    }
+    setHasUnsavedChanges(false);
+    setHasUnsavedCriteria(false);
+    setUnsavedWarningMsg(null);
+    setSaveSuccessMsg('Property information saved! You can now run the CMA search in ChatGPT.');
+    setTimeout(() => setSaveSuccessMsg(null), 3500);
   };
 
   const handleBlockedSearch = () => {
@@ -470,15 +353,14 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
             <button
               type="button"
               onClick={handleSaveProperty}
-              disabled={isSaving}
               className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer ${
                 hasUnsavedChanges
                   ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
                   : 'bg-tan-100 hover:bg-tan-200 text-olive-900 border border-tan-300'
-              } ${isSaving ? 'opacity-70 cursor-wait' : ''}`}
+              }`}
             >
               <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              <span>{isSaving ? 'Saving...' : 'Save Property Info'}</span>
+              <span>Save Property Info</span>
             </button>
 
             {hasUnsavedChanges ? (
@@ -576,15 +458,12 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           </div>
         </div>
 
-        {(syncError || (hasUnsavedChanges && unsavedWarningMsg)) && (
+        {hasUnsavedChanges && unsavedWarningMsg && (
           <div className="bg-rust-50 border border-rust-200 text-rust-800 px-3.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium">
-            <span>{syncError || unsavedWarningMsg}</span>
+            <span>{unsavedWarningMsg}</span>
             <button
               type="button"
-              onClick={() => {
-                setUnsavedWarningMsg(null);
-                clearSyncError();
-              }}
+              onClick={() => setUnsavedWarningMsg(null)}
               className="text-rust-600 hover:text-rust-900 cursor-pointer px-1"
               aria-label="Dismiss warning"
             >

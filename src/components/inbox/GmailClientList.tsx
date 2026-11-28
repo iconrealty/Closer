@@ -376,9 +376,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
           </div>
 
           <p className="text-sm text-tan-600 line-clamp-2 leading-snug pl-8">
-            {(client.type === 'seller' || client.type === 'buyer_seller') && client.sellerProperty?.address
-              ? `${client.sellerProperty.address}${client.sellerProperty.city ? `, ${client.sellerProperty.city}` : ''} · ${client.nextFollowUpNote || 'Listing CMA'}`
-              : client.nextFollowUpNote || client.criteriaNotes || 'Follow-up scheduled'}
+            {client.nextFollowUpNote || client.criteriaNotes || 'Follow-up scheduled'}
           </p>
 
           <div
@@ -488,9 +486,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
 
             {/* Snippet */}
             <span className="text-tan-500 truncate text-[11px]">
-              {(client.type === 'seller' || client.type === 'buyer_seller') && client.sellerProperty?.address
-                ? `${client.sellerProperty.address}${client.sellerProperty.city ? `, ${client.sellerProperty.city}` : ''} · ${client.nextFollowUpNote || 'Follow-up scheduled'}`
-                : client.nextFollowUpNote || 'Follow-up scheduled'}
+              {client.nextFollowUpNote || 'Follow-up scheduled'}
             </span>
           </div>
 

@@ -23,15 +23,6 @@ import {
 
 const getStorageKey = (userId: string) => `closer_crm_clients_v1_${userId}`;
 const getMigratedKey = (userId: string) => `closer_crm_migrated_v1_${userId}`;
-const getBackupKey = (userId: string) => `closer_crm_backup_v1_${userId}`;
-const SELLER_DRAFT_PREFIX = 'closer_seller_draft_v1_';
-
-export interface RecoverableClientDraft {
-  id: string;
-  label: string;
-  sublabel: string;
-  client: Client;
-}
 
 interface CrmContextType {
   clients: Client[];
@@ -50,12 +41,6 @@ interface CrmContextType {
   brandColor: 'blue' | 'emerald' | 'indigo' | 'charcoal';
   setBrandColor: (color: 'blue' | 'emerald' | 'indigo' | 'charcoal') => void;
 
-  syncError: string | null;
-  clearSyncError: () => void;
-  recoverableDrafts: RecoverableClientDraft[];
-  restoreRecoverableDraft: (id: string) => Promise<void>;
-  dismissRecoverableDraft: (id: string) => void;
-
   // Actions
   addClient: (
     newClientData: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
@@ -63,13 +48,7 @@ interface CrmContextType {
       lastContactedAt?: string;
     }
   ) => Client;
-  addClientAsync: (
-    newClientData: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
-      name?: string;
-      lastContactedAt?: string;
-    }
-  ) => Promise<{ client: Client; ok: boolean; error?: string }>;
-  updateClient: (id: string, updates: Partial<Client>) => Promise<boolean>;
+  updateClient: (id: string, updates: Partial<Client>) => void;
   deleteClient: (id: string) => void;
   updateStage: (id: string, newStage: ClientStage) => void;
   logActivity: (
@@ -120,25 +99,6 @@ interface CrmContextType {
 }
 
 const CrmContext = createContext<CrmContextType | undefined>(undefined);
-
-function extractFriendlyFirestoreError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
-  try {
-    const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
-    if (parsed?.error) {
-      if (parsed.error.toLowerCase().includes('quota')) {
-        return 'Daily Firestore free-tier quota exceeded. Quota resets tomorrow.';
-      }
-      return `Could not save to cloud database (${parsed.operationType || 'write'}): ${parsed.error}`;
-    }
-  } catch {
-    // Not wrapped JSON
-  }
-  if (raw.toLowerCase().includes('quota')) {
-    return 'Daily Firestore free-tier quota exceeded. Quota resets tomorrow.';
-  }
-  return `Could not save to cloud database: ${raw}`;
-}
 
 function readCachedClients(storageKey: string): Client[] {
   try {
@@ -193,25 +153,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const storageKey = getStorageKey(userId);
   const migratedKey = getMigratedKey(userId);
 
-  const [clients, setClients] = useState<Client[]>(() => {
-    const initial = readCachedClients(storageKey);
-    if (initial.length > 0) {
-      try {
-        const bKey = getBackupKey(userId);
-        const existingRaw = localStorage.getItem(bKey);
-        const existingMap = existingRaw ? (JSON.parse(existingRaw) as Record<string, Client>) : {};
-        initial.forEach((c) => {
-          if (c?.id && !existingMap[c.id]) {
-            existingMap[c.id] = c;
-          }
-        });
-        localStorage.setItem(bKey, JSON.stringify(existingMap));
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    return initial;
-  });
+  const [clients, setClients] = useState<Client[]>(() => readCachedClients(storageKey));
   const clientsRef = useRef<Client[]>(clients);
   clientsRef.current = clients;
 
@@ -229,131 +171,17 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const [isCloudReady, setIsCloudReady] = useState<boolean>(
     () => Boolean(db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified)
   );
-  const [syncError, setSyncError] = useState<string | null>(null);
-  const backupKey = getBackupKey(userId);
   const hasMigratedLocalRef = useRef<boolean>(false);
-  const pendingUpsertIdsRef = useRef<Set<string>>(new Set());
-  const inFlightCreateRef = useRef<Map<string, Promise<void>>>(new Map());
-  const inFlightUpdateRef = useRef<Map<string, Promise<boolean>>>(new Map());
-  const explicitlyDeletedIdsRef = useRef<Set<string>>(new Set());
-  const [hasLoadedCloudSnapshot, setHasLoadedCloudSnapshot] = useState<boolean>(false);
-  const [recoverableDrafts, setRecoverableDrafts] = useState<RecoverableClientDraft[]>([]);
-
-  const clearSyncError = () => setSyncError(null);
-
-  const refreshRecoverableDrafts = (currentClients: Client[], cloudSettled: boolean) => {
-    if (!cloudSettled) return;
-    const activeIds = new Set(currentClients.map((c) => c.id));
-    const found: RecoverableClientDraft[] = [];
-    const seenIds = new Set<string>();
-
-    try {
-      const rawBackup = localStorage.getItem(backupKey);
-      if (rawBackup) {
-        const parsedBackup = JSON.parse(rawBackup) as Record<string, Client>;
-        Object.values(parsedBackup).forEach((c) => {
-          if (c && c.id && !activeIds.has(c.id) && !explicitlyDeletedIdsRef.current.has(c.id)) {
-            seenIds.add(c.id);
-            let draftSeller = c.sellerProperty;
-            try {
-              const rawDraft = sessionStorage.getItem(`${SELLER_DRAFT_PREFIX}${c.id}`);
-              if (rawDraft) {
-                draftSeller = { ...draftSeller, ...JSON.parse(rawDraft) };
-              }
-            } catch {
-              // Ignore storage errors
-            }
-            const restoredClient: Client = draftSeller
-              ? { ...c, sellerProperty: draftSeller }
-              : c;
-            found.push({
-              id: c.id,
-              label: restoredClient.name || 'Recovered Client',
-              sublabel: restoredClient.sellerProperty?.address
-                ? `${restoredClient.sellerProperty.address}${restoredClient.sellerProperty.city ? `, ${restoredClient.sellerProperty.city}` : ''}`
-                : restoredClient.phone || restoredClient.email || 'Backed up record',
-              client: restoredClient,
-            });
-          }
-        });
-      }
-    } catch {
-      // Ignore backup read errors
-    }
-
-    try {
-      for (let i = 0; i < sessionStorage.length; i += 1) {
-        const key = sessionStorage.key(i);
-        if (!key || !key.startsWith(SELLER_DRAFT_PREFIX)) continue;
-        const cid = key.slice(SELLER_DRAFT_PREFIX.length);
-        if (!cid || activeIds.has(cid) || seenIds.has(cid) || explicitlyDeletedIdsRef.current.has(cid)) {
-          continue;
-        }
-        const rawDraft = sessionStorage.getItem(key);
-        if (!rawDraft) continue;
-        const sp = JSON.parse(rawDraft) as Client['sellerProperty'];
-        if (!sp || (!sp.address && !sp.city && !sp.competitivePrice && !sp.marketPrice)) {
-          continue;
-        }
-        const nowIso = new Date().toISOString();
-        const restoredClient: Client = {
-          id: cid,
-          firstName: sp.address ? sp.address.split(' ').slice(0, 2).join(' ') : 'Seller',
-          lastName: 'Lead',
-          name: sp.address ? `Seller (${sp.address})` : 'Recovered Seller',
-          phone: '',
-          email: '',
-          type: 'seller',
-          stage: 'new_lead',
-          priority: 'hot',
-          source: 'Self',
-          targetPriceMin: sp.competitivePrice || sp.marketPrice || 0,
-          targetPriceMax: sp.aspirationalPrice || sp.marketPrice || 0,
-          locations: sp.city ? [sp.city] : [],
-          primaryLocation: sp.city || undefined,
-          sellerProperty: sp,
-          criteriaNotes: sp.reasonForSelling || '',
-          preApproved: false,
-          lastContactedAt: nowIso,
-          nextFollowUpDate: nowIso.split('T')[0],
-          activity: [
-            {
-              id: `act-${Date.now()}`,
-              timestamp: nowIso,
-              type: 'note',
-              summary: 'Recovered from unsaved Seller Property draft',
-            },
-          ],
-          tags: ['Hot Lead', 'seller'],
-          isUnread: true,
-          createdAt: nowIso,
-        };
-        found.push({
-          id: cid,
-          label: restoredClient.name,
-          sublabel: `${sp.address || 'Seller Property'}${sp.city ? `, ${sp.city}` : ''}`,
-          client: restoredClient,
-        });
-      }
-    } catch {
-      // Ignore sessionStorage scan errors
-    }
-
-    setRecoverableDrafts(found);
-  };
 
   const triggerUnsavedCriteriaWarning = () => {
     setUnsavedCriteriaWarningTick((prev) => prev + 1);
   };
 
-  const isLiveCloudReady = () =>
-    Boolean(
-      db &&
-        (isCloudReady ||
-          (auth?.currentUser?.uid === userId && auth.currentUser.emailVerified))
-    );
-
   const setIsAddModalOpen = (open: boolean) => {
+    if (open && selectedClientId && hasUnsavedCriteria) {
+      triggerUnsavedCriteriaWarning();
+      return;
+    }
     setIsAddModalOpenState(open);
   };
 
@@ -373,31 +201,9 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     return unsubAuth;
   }, [userId]);
 
-  // Real-time Firestore listener (cross-device sync) + flush any queued pre-auth edits
+  // Real-time Firestore listener (cross-device sync)
   useEffect(() => {
     if (!isCloudReady || !db) return;
-
-    const flushPendingWrites = async () => {
-      if (pendingUpsertIdsRef.current.size === 0) return;
-      const ids = Array.from(pendingUpsertIdsRef.current);
-      for (const id of ids) {
-        const target = clientsRef.current.find((c) => c.id === id);
-        if (!target) {
-          pendingUpsertIdsRef.current.delete(id);
-          continue;
-        }
-        try {
-          await updateClientInFirestore(target, userId);
-          pendingUpsertIdsRef.current.delete(id);
-        } catch (err) {
-          console.error('Queued Firestore sync failed:', err);
-          pendingUpsertIdsRef.current.add(id);
-          setSyncError(extractFriendlyFirestoreError(err));
-        }
-      }
-    };
-
-    void flushPendingWrites();
 
     const unsubSnapshot = subscribeToUserClients(userId, (remoteClients) => {
       if (remoteClients.length === 0 && !hasMigratedLocalRef.current) {
@@ -410,18 +216,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         }
         const localSeed = readCachedClients(storageKey);
         if (!alreadyMigrated && localSeed.length > 0) {
-          void batchImportClientsInFirestore(localSeed, userId)
-            .then(() => {
-              try {
-                localStorage.setItem(migratedKey, '1');
-              } catch {
-                // Ignore storage errors
-              }
-            })
-            .catch((err) => {
-              console.error('Local-to-cloud migration error:', err);
-              setSyncError('Could not finish syncing local clients to the cloud.');
-            });
+          try {
+            localStorage.setItem(migratedKey, '1');
+          } catch {
+            // Ignore storage errors
+          }
+          void batchImportClientsInFirestore(localSeed, userId).catch((err) => {
+            console.error('Local-to-cloud migration error:', err);
+          });
           return;
         }
       } else if (remoteClients.length > 0) {
@@ -433,119 +235,31 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         }
       }
 
-      // Preserve any locally queued or in-flight unsynced clients so onSnapshot doesn't wipe them
-      const pendingIds = new Set<string>([
-        ...pendingUpsertIdsRef.current,
-        ...inFlightCreateRef.current.keys(),
-      ]);
-      let mergedClients = remoteClients;
-      if (pendingIds.size > 0) {
-        const remoteIds = new Set(remoteClients.map((c) => c.id));
-        const localPending = clientsRef.current.filter((c) => pendingIds.has(c.id));
-        mergedClients = [
-          ...localPending.filter((c) => !remoteIds.has(c.id)),
-          ...remoteClients.map((rc) =>
-            pendingIds.has(rc.id) ? localPending.find((lc) => lc.id === rc.id) || rc : rc
-          ),
-        ];
-      }
-
-      clientsRef.current = mergedClients;
-      setClients(mergedClients);
-      setHasLoadedCloudSnapshot(true);
-      refreshRecoverableDrafts(mergedClients, true);
+      clientsRef.current = remoteClients;
+      setClients(remoteClients);
     });
 
     return unsubSnapshot;
   }, [isCloudReady, userId, storageKey, migratedKey]);
 
-  // Keep localStorage cache and rolling backup synchronized
+  // Keep localStorage cache synchronized
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(clients));
-      if (clients.length > 0) {
-        let existingBackup: Record<string, Client> = {};
-        try {
-          const raw = localStorage.getItem(backupKey);
-          if (raw) existingBackup = JSON.parse(raw) as Record<string, Client>;
-        } catch {
-          existingBackup = {};
-        }
-        clients.forEach((c) => {
-          if (!inFlightCreateRef.current.has(c.id)) {
-            existingBackup[c.id] = c;
-          }
-        });
-        localStorage.setItem(backupKey, JSON.stringify(existingBackup));
-      }
-      if (hasLoadedCloudSnapshot) {
-        refreshRecoverableDrafts(clients, true);
-      }
     } catch {
       console.error('Failed to write to localStorage');
     }
-  }, [clients, storageKey, backupKey, hasLoadedCloudSnapshot]);
-
-  const restoreRecoverableDraft = async (id: string) => {
-    const target = recoverableDrafts.find((d) => d.id === id);
-    if (!target) return;
-    const clientToRestore = target.client;
-    explicitlyDeletedIdsRef.current.delete(id);
-
-    const nextClients = [
-      clientToRestore,
-      ...clientsRef.current.filter((c) => c.id !== clientToRestore.id),
-    ];
-    clientsRef.current = nextClients;
-    setClients(nextClients);
-
-    if (isLiveCloudReady()) {
-      try {
-        await updateClientInFirestore(clientToRestore, userId);
-        try {
-          sessionStorage.removeItem(`${SELLER_DRAFT_PREFIX}${id}`);
-        } catch {
-          // Ignore storage errors
-        }
-        setRecoverableDrafts((prev) => prev.filter((d) => d.id !== id));
-        setSelectedClientId(clientToRestore.id);
-        setSyncError(null);
-      } catch (err) {
-        console.error('Failed to restore client to cloud:', err);
-        setSyncError(extractFriendlyFirestoreError(err));
-      }
-    } else {
-      pendingUpsertIdsRef.current.add(clientToRestore.id);
-      setRecoverableDrafts((prev) => prev.filter((d) => d.id !== id));
-      setSelectedClientId(clientToRestore.id);
-    }
-  };
-
-  const dismissRecoverableDraft = (id: string) => {
-    explicitlyDeletedIdsRef.current.add(id);
-    try {
-      sessionStorage.removeItem(`${SELLER_DRAFT_PREFIX}${id}`);
-      const raw = localStorage.getItem(backupKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, Client>;
-        delete parsed[id];
-        localStorage.setItem(backupKey, JSON.stringify(parsed));
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    setRecoverableDrafts((prev) => prev.filter((d) => d.id !== id));
-  };
+  }, [clients, storageKey]);
 
   const selectedClient = clients.find((c) => c.id === selectedClientId) || null;
   const setSelectedClient = (client: Client | null) => {
     setSelectedClientId(client ? client.id : null);
   };
 
-  const applyAndSyncClientUpdate = async (
+  const applyAndSyncClientUpdate = (
     id: string,
     updater: (current: Client) => Client
-  ): Promise<boolean> => {
+  ) => {
     let updatedClient: Client | null = null;
     const nextClients = clientsRef.current.map((c) => {
       if (c.id === id) {
@@ -557,58 +271,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     clientsRef.current = nextClients;
     setClients(nextClients);
 
-    if (!updatedClient) {
-      setSyncError('Could not locate this client record in memory. Please refresh and try again.');
-      return false;
-    }
-
-    if (!isLiveCloudReady()) {
-      pendingUpsertIdsRef.current.add(id);
-      return true;
-    }
-
-    pendingUpsertIdsRef.current.add(id);
-    const prevUpdate = inFlightUpdateRef.current.get(id);
-
-    const runUpdate = async (): Promise<boolean> => {
-      if (prevUpdate) {
-        try {
-          await prevUpdate;
-        } catch {
-          // Proceed with latest client state
-        }
-      }
-      const pendingCreate = inFlightCreateRef.current.get(id);
-      if (pendingCreate) {
-        try {
-          await pendingCreate;
-        } catch {
-          // Handled below via updateClientInFirestore upsert/create fallback
-        }
-      }
-      const latest = clientsRef.current.find((c) => c.id === id) || updatedClient!;
-      try {
-        await updateClientInFirestore(latest, userId);
-        pendingUpsertIdsRef.current.delete(id);
-        setSyncError(null);
-        return true;
-      } catch (err) {
+    if (updatedClient && isCloudReady) {
+      void updateClientInFirestore(updatedClient, userId).catch((err) => {
         console.error('Firestore update failed:', err);
-        setSyncError(extractFriendlyFirestoreError(err));
-        return false;
-      }
-    };
-
-    const updatePromise = runUpdate().finally(() => {
-      if (inFlightUpdateRef.current.get(id) === updatePromise) {
-        inFlightUpdateRef.current.delete(id);
-      }
-    });
-    inFlightUpdateRef.current.set(id, updatePromise);
-    return updatePromise;
+      });
+    }
   };
 
-  const buildNewClientObject = (
+  const addClient = (
     data: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
       name?: string;
       lastContactedAt?: string;
@@ -616,7 +286,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   ): Client => {
     const nowIso = new Date().toISOString();
     const formattedName = formatClientDisplayName(data);
-    return {
+    const newClient: Client = {
       ...data,
       minSqft: data.minSqft && data.minSqft > 0 ? data.minSqft : 500,
       name: formattedName,
@@ -634,109 +304,28 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         },
       ],
     };
-  };
 
-  const addClientAsync = async (
-    data: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
-      name?: string;
-      lastContactedAt?: string;
-    }
-  ): Promise<{ client: Client; ok: boolean; error?: string }> => {
-    const newClient = buildNewClientObject(data);
     const nextClients = [newClient, ...clientsRef.current];
     clientsRef.current = nextClients;
     setClients(nextClients);
 
-    if (!isLiveCloudReady()) {
-      pendingUpsertIdsRef.current.add(newClient.id);
-      return { client: newClient, ok: true };
-    }
-
-    const createPromise = createClientInFirestore(newClient, userId);
-    inFlightCreateRef.current.set(newClient.id, createPromise);
-    try {
-      await createPromise;
-      pendingUpsertIdsRef.current.delete(newClient.id);
-      setSyncError(null);
-      return { client: newClient, ok: true };
-    } catch (err) {
-      console.error('Firestore create failed:', err);
-      const friendly = extractFriendlyFirestoreError(err);
-      setSyncError(friendly);
-      // Roll back optimistic insertion and backup entry if cloud rejected creation so user can fix and retry cleanly
-      try {
-        const rawBackup = localStorage.getItem(backupKey);
-        if (rawBackup) {
-          const parsed = JSON.parse(rawBackup) as Record<string, Client>;
-          delete parsed[newClient.id];
-          localStorage.setItem(backupKey, JSON.stringify(parsed));
-        }
-      } catch {
-        // Ignore storage errors
-      }
-      const rolledBack = clientsRef.current.filter((c) => c.id !== newClient.id);
-      clientsRef.current = rolledBack;
-      setClients(rolledBack);
-      return { client: newClient, ok: false, error: friendly };
-    } finally {
-      if (inFlightCreateRef.current.get(newClient.id) === createPromise) {
-        inFlightCreateRef.current.delete(newClient.id);
-      }
-    }
-  };
-
-  const addClient = (
-    data: Omit<Client, 'id' | 'createdAt' | 'activity' | 'lastContactedAt' | 'name'> & {
-      name?: string;
-      lastContactedAt?: string;
-    }
-  ): Client => {
-    const newClient = buildNewClientObject(data);
-    const nextClients = [newClient, ...clientsRef.current];
-    clientsRef.current = nextClients;
-    setClients(nextClients);
-
-    if (isLiveCloudReady()) {
-      const createPromise = createClientInFirestore(newClient, userId)
-        .catch((err) => {
-          console.error('Firestore create failed:', err);
-          pendingUpsertIdsRef.current.add(newClient.id);
-          setSyncError(extractFriendlyFirestoreError(err));
-        })
-        .finally(() => {
-          if (inFlightCreateRef.current.get(newClient.id) === createPromise) {
-            inFlightCreateRef.current.delete(newClient.id);
-          }
-        });
-      inFlightCreateRef.current.set(newClient.id, createPromise);
-    } else {
-      pendingUpsertIdsRef.current.add(newClient.id);
+    if (isCloudReady) {
+      void createClientInFirestore(newClient, userId).catch((err) => {
+        console.error('Firestore create failed:', err);
+      });
     }
 
     return newClient;
   };
 
-  const updateClient = (id: string, updates: Partial<Client>): Promise<boolean> => {
-    return applyAndSyncClientUpdate(id, (client) => {
+  const updateClient = (id: string, updates: Partial<Client>) => {
+    applyAndSyncClientUpdate(id, (client) => {
       const merged = { ...client, ...updates };
       return { ...merged, name: formatClientDisplayName(merged) };
     });
   };
 
   const deleteClient = (id: string) => {
-    explicitlyDeletedIdsRef.current.add(id);
-    try {
-      sessionStorage.removeItem(`${SELLER_DRAFT_PREFIX}${id}`);
-      const raw = localStorage.getItem(backupKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, Client>;
-        delete parsed[id];
-        localStorage.setItem(backupKey, JSON.stringify(parsed));
-      }
-    } catch {
-      // Ignore storage errors
-    }
-
     const nextClients = clientsRef.current.filter((c) => c.id !== id);
     clientsRef.current = nextClients;
     setClients(nextClients);
@@ -1033,17 +622,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
 
   const clearAllClients = () => {
     const idsToDelete = clientsRef.current.map((c) => c.id);
-    idsToDelete.forEach((id) => explicitlyDeletedIdsRef.current.add(id));
     clientsRef.current = [];
     setClients([]);
     try {
       localStorage.setItem(storageKey, JSON.stringify([]));
       localStorage.setItem(migratedKey, '1');
-      localStorage.removeItem(backupKey);
     } catch {
       console.error('Failed to write to localStorage');
     }
-    setRecoverableDrafts([]);
     setHasUnsavedCriteria(false);
     setSelectedClientId(null);
 
@@ -1229,13 +815,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         setSearchQuery,
         brandColor,
         setBrandColor,
-        syncError,
-        clearSyncError,
-        recoverableDrafts,
-        restoreRecoverableDraft,
-        dismissRecoverableDraft,
         addClient,
-        addClientAsync,
         updateClient,
         deleteClient,
         updateStage,

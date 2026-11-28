@@ -50,14 +50,6 @@ service cloud.firestore {
         (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 160));
     }
 
-    function isValidServerTimestamp(ts) {
-      return ts is timestamp && (
-        ts == request.time ||
-        (ts >= request.time - duration.value(5, 'm') &&
-         ts <= request.time + duration.value(5, 'm'))
-      );
-    }
-
     function isValidSellerProperty(sp) {
       return sp is map &&
         sp.keys().hasAll(['address', 'city', 'propertyType', 'beds', 'baths', 'sqft']) &&
@@ -174,7 +166,9 @@ service cloud.firestore {
         )) &&
         (!('underContractDetails' in data) || data.underContractDetails is map) &&
         isValidOptionalString(data, 'avatarUrl', 1000) &&
-        isValidOptionalBool(data, 'isUnread');
+        isValidOptionalBool(data, 'isUnread') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     // 4. Users Collection (Private Agent Profiles)
@@ -185,41 +179,38 @@ service cloud.firestore {
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
-        isValidServerTimestamp(incoming().createdAt) &&
-        isValidServerTimestamp(incoming().updatedAt);
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
-        isValidServerTimestamp(incoming().updatedAt) &&
+        incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
       allow delete: if false;
     }
 
     // 5. Clients Collection (Strictly Owner-Scoped)
     match /clients/{clientId} {
-      allow get: if isVerifiedUser() && isValidId(clientId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow get: if isVerifiedUser() && isValidId(clientId) && existing().ownerId == request.auth.uid;
       allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
       allow create: if isVerifiedUser() &&
         isValidId(clientId) &&
         isValidClient(incoming(), clientId) &&
-        isValidServerTimestamp(incoming().createdAt) &&
-        isValidServerTimestamp(incoming().updatedAt);
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
         isValidId(clientId) &&
         existing().ownerId == request.auth.uid &&
         isValidClient(incoming(), clientId) &&
-        (!('id' in existing()) || !(existing().id is string) || existing().id.size() == 0 || existing().id != clientId || incoming().id == existing().id) &&
+        incoming().id == existing().id &&
         incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
         (
-          ('createdAt' in existing() && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt) ||
-          ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && isValidServerTimestamp(incoming().createdAt))
-        ) &&
-        isValidServerTimestamp(incoming().updatedAt) &&
-        (
-          // Action: Update client profile, criteria, or property details
+          // Action: Update client profile, criteria, or contact details
           incoming().diff(existing()).affectedKeys().hasOnly([
             'firstName', 'lastName', 'name', 'phone', 'email',
             'hasSecondaryContact', 'secondaryContact',
@@ -232,36 +223,6 @@ service cloud.firestore {
             'underContractDetails', 'activity', 'avatarUrl', 'tags',
             'isUnread', 'lastContactedAt', 'updatedAt'
           ]) ||
-          // Action: Repair or clean legacy doc (e.g. drop deprecated fields or repair missing/mismatched id or non-timestamp createdAt)
-          (
-            incoming().diff(existing()).addedKeys().hasOnly([
-              'id', 'createdAt',
-              'firstName', 'lastName', 'name', 'phone', 'email',
-              'hasSecondaryContact', 'secondaryContact',
-              'type', 'stage', 'priority', 'source',
-              'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
-              'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
-              'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',
-              'criteriaNotes', 'preApproved', 'lenderName', 'nextFollowUpDate',
-              'nextFollowUpNote', 'propertyOfInterest', 'sellerProperty', 'sentProperties',
-              'underContractDetails', 'activity', 'avatarUrl', 'tags',
-              'isUnread', 'lastContactedAt', 'updatedAt'
-            ]) &&
-            incoming().diff(existing()).changedKeys().hasOnly([
-              'id', 'createdAt',
-              'firstName', 'lastName', 'name', 'phone', 'email',
-              'hasSecondaryContact', 'secondaryContact',
-              'type', 'stage', 'priority', 'source',
-              'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
-              'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
-              'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',
-              'criteriaNotes', 'preApproved', 'lenderName', 'nextFollowUpDate',
-              'nextFollowUpNote', 'propertyOfInterest', 'sellerProperty', 'sentProperties',
-              'underContractDetails', 'activity', 'avatarUrl', 'tags',
-              'isUnread', 'lastContactedAt', 'updatedAt'
-            ]) &&
-            !incoming().diff(existing()).removedKeys().hasAny(['id', 'ownerId', 'createdAt'])
-          ) ||
           // Action: Move pipeline stage
           incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'activity', 'updatedAt']) ||
           // Action: Log follow-up or communication
