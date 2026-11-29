@@ -137,7 +137,6 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   );
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [unsavedWarningMsg, setUnsavedWarningMsg] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [showPromptPreview, setShowPromptPreview] = useState(false);
@@ -200,7 +199,6 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   const markDirty = () => {
     setHasUnsavedChanges(true);
     setHasUnsavedCriteria(true);
-    setSaveSuccessMsg(null);
   };
 
   const handleCommaNumericChange = (
@@ -284,8 +282,6 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     setHasUnsavedChanges(false);
     setHasUnsavedCriteria(false);
     setUnsavedWarningMsg(null);
-    setSaveSuccessMsg('Property information saved! You can now run the CMA search in ChatGPT.');
-    setTimeout(() => setSaveSuccessMsg(null), 3500);
   };
 
   const handleBlockedSearch = () => {
@@ -331,25 +327,19 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-2 text-sm sm:text-xs font-medium">
-            {hasUnsavedChanges ? (
-              <>
-                <AlertTriangle className="w-4 h-4 text-rust-600 shrink-0 mt-0.5 sm:mt-0" />
-                <span className="text-olive-900">
-                  <strong className="font-semibold text-rust-700">Unsaved changes</strong> — save property info to unlock ChatGPT CMA search and page navigation.
-                </span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0 mt-0.5 sm:mt-0" />
-                <span className="text-tan-600">
-                  {saveSuccessMsg || 'Property information is saved. Ready for ChatGPT CMA (2-mi radius, last 4 months).'}
-                </span>
-              </>
-            )}
-          </div>
+          {hasUnsavedChanges ? (
+            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
+              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>UNSAVED</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
+              <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0" />
+              <span>SAVED</span>
+            </div>
+          )}
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto lg:ml-auto shrink-0">
             <button
               type="button"
               onClick={handleSaveProperty}
