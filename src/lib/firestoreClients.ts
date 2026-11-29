@@ -472,6 +472,15 @@ export async function updateClientInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: string }).code)
+        : '';
+    const msg = error instanceof Error ? error.message : String(error);
+    if (code === 'not-found' || msg.includes('No document to update')) {
+      await createClientInFirestore({ ...client, id: safeId }, userId);
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }

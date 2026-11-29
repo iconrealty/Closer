@@ -48,7 +48,10 @@ interface CrmContextType {
       lastContactedAt?: string;
     }
   ) => Client;
-  updateClient: (id: string, updates: Partial<Client>) => void;
+  updateClient: (
+    id: string,
+    updates: Partial<Client>
+  ) => Promise<{ ok: boolean; error?: string }>;
   deleteClient: (id: string) => void;
   updateStage: (id: string, newStage: ClientStage) => void;
   logActivity: (
@@ -256,10 +259,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     setSelectedClientId(client ? client.id : null);
   };
 
-  const applyAndSyncClientUpdate = (
+  const applyAndSyncClientUpdate = async (
     id: string,
     updater: (current: Client) => Client
-  ) => {
+  ): Promise<{ ok: boolean; error?: string }> => {
     let updatedClient: Client | null = null;
     const nextClients = clientsRef.current.map((c) => {
       if (c.id === id) {
@@ -268,14 +271,36 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       }
       return c;
     });
+    if (!updatedClient) {
+      return { ok: false, error: 'Client record not found.' };
+    }
+
     clientsRef.current = nextClients;
     setClients(nextClients);
-
-    if (updatedClient && isCloudReady) {
-      void updateClientInFirestore(updatedClient, userId).catch((err) => {
-        console.error('Firestore update failed:', err);
-      });
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextClients));
+    } catch {
+      console.error('Failed to write to localStorage');
     }
+
+    if (isCloudReady) {
+      try {
+        await updateClientInFirestore(updatedClient, userId);
+      } catch (err) {
+        console.error('Firestore update failed:', err);
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        let cleanMsg = rawMsg;
+        try {
+          const parsed = JSON.parse(rawMsg) as { error?: string };
+          if (parsed?.error) cleanMsg = parsed.error;
+        } catch {
+          // keep rawMsg
+        }
+        return { ok: false, error: cleanMsg };
+      }
+    }
+
+    return { ok: true };
   };
 
   const addClient = (
@@ -308,6 +333,11 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     const nextClients = [newClient, ...clientsRef.current];
     clientsRef.current = nextClients;
     setClients(nextClients);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextClients));
+    } catch {
+      console.error('Failed to write to localStorage');
+    }
 
     if (isCloudReady) {
       void createClientInFirestore(newClient, userId).catch((err) => {
@@ -318,8 +348,11 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     return newClient;
   };
 
-  const updateClient = (id: string, updates: Partial<Client>) => {
-    applyAndSyncClientUpdate(id, (client) => {
+  const updateClient = (
+    id: string,
+    updates: Partial<Client>
+  ): Promise<{ ok: boolean; error?: string }> => {
+    return applyAndSyncClientUpdate(id, (client) => {
       const merged = { ...client, ...updates };
       return { ...merged, name: formatClientDisplayName(merged) };
     });
