@@ -186,6 +186,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const hasMigratedLocalRef = useRef<boolean>(false);
   const remoteClientsRef = useRef<Client[]>([]);
   const remoteSellerPropsRef = useRef<Record<string, SellerPropertyInfo>>({});
+  const pendingClientCreatesRef = useRef<Record<string, Promise<void>>>({});
 
   const triggerUnsavedCriteriaWarning = () => {
     setUnsavedCriteriaWarningTick((prev) => prev + 1);
@@ -336,6 +337,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     }
 
     try {
+      const pendingCreate = pendingClientCreatesRef.current[id];
+      if (pendingCreate) {
+        await pendingCreate.catch(() => {});
+      }
       await updateClientInFirestore(updatedClient, userId);
     } catch (err) {
       console.error('Firestore update failed:', err);
@@ -393,9 +398,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
     );
     if (canSyncCloud) {
-      void createClientInFirestore(newClient, userId).catch((err) => {
-        console.error('Firestore create failed:', err);
-      });
+      const createPromise = createClientInFirestore(newClient, userId)
+        .catch((err) => {
+          console.error('Firestore create failed:', err);
+        })
+        .finally(() => {
+          delete pendingClientCreatesRef.current[newClient.id];
+        });
+      pendingClientCreatesRef.current[newClient.id] = createPromise;
     }
 
     return newClient;
@@ -458,8 +468,15 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     }
 
     try {
+      const pendingCreate = pendingClientCreatesRef.current[id];
+      if (pendingCreate) {
+        await pendingCreate.catch(() => {});
+      }
       await saveSellerPropertyInFirestore(id, sellerProperty, userId);
-      await updateClientInFirestore(updatedClient, userId);
+      // Mirror to /clients/{clientId} as well; do not fail the seller property save if legacy client doc sync warns
+      void updateClientInFirestore(updatedClient, userId).catch((mirrorErr) => {
+        console.warn('Secondary /clients mirror sync warning:', mirrorErr);
+      });
       return { ok: true };
     } catch (err) {
       console.error('Firestore seller property save failed:', err);

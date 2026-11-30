@@ -286,7 +286,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     const maxBudget = sellerProperty.aspirationalPrice || sellerProperty.marketPrice || client.targetPriceMax;
 
     const clientUpdates: Partial<Client> = {
-      criteriaNotes: sellerProperty.reasonForSelling ?? client.criteriaNotes,
+      criteriaNotes: sellerProperty.reasonForSelling ?? '',
     };
 
     // Keep list-view city/price summary informative for pure sellers
@@ -1018,50 +1018,65 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* BOTTOM SAVE ACTION BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-cream border border-[#E8E3D8] rounded-[9px] p-3.5 sm:p-4">
-        {hasUnsavedChanges ? (
-          <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-            <span>UNSAVED</span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
-            <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0" />
-            <span>SAVED</span>
-          </div>
-        )}
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          {hasUnsavedChanges && (
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-3.5 sm:p-4 space-y-3">
+        {saveErrorMsg && (
+          <div className="bg-red-50 border border-red-200 text-red-800 px-3.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium">
+            <span>{saveErrorMsg}</span>
             <button
               type="button"
-              onClick={resetDraftFromClient}
-              className="min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-medium text-tan-700 hover:text-olive-900 underline underline-offset-4 cursor-pointer text-center"
+              onClick={() => setSaveErrorMsg(null)}
+              className="text-red-600 hover:text-red-900 cursor-pointer px-1"
+              aria-label="Dismiss error"
             >
-              Discard
+              ✕
             </button>
+          </div>
+        )}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {hasUnsavedChanges ? (
+            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
+              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>UNSAVED</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
+              <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0" />
+              <span>SAVED</span>
+            </div>
           )}
-          <button
-            type="button"
-            onClick={handleSaveProperty}
-            disabled={isSaving}
-            className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
-              hasUnsavedChanges
-                ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
-                : justSaved
-                ? 'bg-olive-700 text-cream border border-olive-800'
-                : 'bg-olive-700 hover:bg-olive-800 text-cream'
-            }`}
-          >
-            {justSaved ? (
-              <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            ) : (
-              <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            {hasUnsavedChanges && (
+              <button
+                type="button"
+                onClick={resetDraftFromClient}
+                className="min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-medium text-tan-700 hover:text-olive-900 underline underline-offset-4 cursor-pointer text-center"
+              >
+                Discard
+              </button>
             )}
-            <span>
-              {isSaving ? 'Saving...' : justSaved ? 'Saved!' : 'Save Property Info'}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={handleSaveProperty}
+              disabled={isSaving}
+              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                hasUnsavedChanges
+                  ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
+                  : justSaved
+                  ? 'bg-olive-700 text-cream border border-olive-800'
+                  : 'bg-olive-700 hover:bg-olive-800 text-cream'
+              }`}
+            >
+              {justSaved ? (
+                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              ) : (
+                <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              )}
+              <span>
+                {isSaving ? 'Saving...' : justSaved ? 'Saved!' : 'Save Property Info'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
