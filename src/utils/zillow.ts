@@ -437,7 +437,7 @@ export interface BuyerPropertyPromptInput {
 
 /**
  * Generates a clean ChatGPT prompt returning the property information table,
- * a 1-mile comps table (last 3 months, same criteria), and a 1-mile closed
+ * a 2-mile comps table (last 3 months, same criteria), and a 2-mile closed
  * properties table (last 3 months, same criteria) + a branded PDF document.
  */
 export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): string => {
@@ -470,13 +470,13 @@ export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): strin
     `- Important Notes (number of units / ADU, HOA fee & details, solar panels owned/leased, key disclosures)`,
     `- Listing Link`,
     ``,
-    `TABLE 2 — 1-MILE COMPS (LAST 3 MONTHS, SAME CRITERIA):`,
-    `- Comparable Active / Pending listings within a 1-mile radius matching the same property criteria (type, similar beds/baths & sq ft) from the last 3 months.`,
-    `- Columns: Address | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
+    `TABLE 2 — 2-MILE COMPS (LAST 3 MONTHS, SAME CRITERIA):`,
+    `- Comparable Active / Pending listings within a 2-mile radius matching the same property criteria (type, similar beds/baths & sq ft) from the last 3 months.`,
+    `- Columns: Address | Approx. Distance | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
     ``,
-    `TABLE 3 — 1-MILE CLOSED PROPERTIES (LAST 3 MONTHS, SAME CRITERIA):`,
-    `- Closed / Sold properties within a 1-mile radius matching the same property criteria from the last 3 months.`,
-    `- Columns: Address | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
+    `TABLE 3 — 2-MILE CLOSED PROPERTIES (LAST 3 MONTHS, SAME CRITERIA):`,
+    `- Closed / Sold properties within a 2-mile radius matching the same property criteria from the last 3 months.`,
+    `- Columns: Address | Approx. Distance | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
     ``,
     `DELIVERABLE — MINIMALISTIC BRANDED PDF DOCUMENT:`,
     `- Generate and provide a downloadable 1–2 page PDF file with these 3 clean tables, styled with our app's exact palette and typography:`,
