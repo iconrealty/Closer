@@ -373,15 +373,6 @@ export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => 
   if (property.stories && property.stories !== 'Any') specs.push(`Stories: ${property.stories}`);
   if (property.garageSpaces?.trim()) specs.push(`Garage / Parking: ${property.garageSpaces.trim()}`);
   if (property.condition?.trim()) specs.push(`Condition: ${property.condition.trim()}`);
-  if (property.upgradesAndFeatures?.trim()) {
-    specs.push(`Upgrades & Features: ${property.upgradesAndFeatures.trim()}`);
-  }
-  if (property.desiredTimeline?.trim()) {
-    specs.push(`Target Timeline: ${property.desiredTimeline.trim()}`);
-  }
-  if (property.reasonForSelling?.trim()) {
-    specs.push(`Seller Context: ${property.reasonForSelling.trim()}`);
-  }
 
   const minSqftMatch =
     property.sqft && property.sqft > 0 ? Math.round(property.sqft * 0.85).toLocaleString() : 'similar';
@@ -391,34 +382,39 @@ export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => 
     property.sqft && property.sqft > 0 ? `${minSqftMatch}–${maxSqftMatch} sq ft (±15%)` : 'similar sq ft';
 
   return [
-    `Act as an expert residential real estate appraiser and listing pricing strategist. Prepare a crystal-clear, highly organized Comparative Market Analysis (CMA) for this subject property:`,
+    `Prepare a Comparative Market Analysis (CMA) for ${subjectAddress}.`,
     ``,
-    `SUBJECT PROPERTY:`,
+    `MANDATORY ACCURACY & STRICT STANDARDIZATION RULES (DO NOT VIOLATE):`,
+    `1. NO FAKE OR INVENTED INFORMATION: Use ONLY real, verified listings and public records from live web search. NEVER fabricate addresses, prices, dates, DOM, year built, square footage, or URLs. If a data point or link cannot be verified, write "N/A" rather than guessing.`,
+    `2. DO NOT ADD ANYTHING NOT ASKED FOR: Follow the EXACT 4-section structure below in this exact order for EVERY report. Do NOT change the layout, do NOT add extra sections, do NOT add a cover letter, agent bio, "Seller Objective", "Timeline", or "Notes" section on the main page.`,
+    `3. NO INVENTED BRANDING: Do NOT add any company, brokerage, team, or partner name (such as "Icon Realty Partners" or any other agency name), logo, or footer branding anywhere in the response or PDF. Use ONLY the title "Comparative Market Analysis" and the property address in the header.`,
+    ``,
+    `SUBJECT PROPERTY SPECS:`,
     `- Address / Location: ${subjectAddress}`,
-    specs.length > 0 ? specs.map((s) => `- ${s}`).join('\n') : `- Standard residential home`,
+    specs.length > 0 ? specs.map((s) => `- ${s}`).join('\n') : `- Standard residential property`,
     ``,
-    `STRICT COMPARABLE SELECTION RULES:`,
-    `1. Radius: Strictly within a 2-mile radius of ${subjectAddress}.`,
-    `2. Timeframe: Closed/Sold comps within the last 4 months ONLY (most recent prioritized), plus current Active and Pending competing listings within 2 miles.`,
-    `3. Same Criteria & Size: Same property type (${property.propertyType || 'same property type'}), similar beds/baths, similar living area (${sqftWindow}), lot size, and condition.`,
-    `4. Include Zillow or Redfin links for each comp when available.`,
+    `COMPARABLE SELECTION RULES:`,
+    `- Radius: Strictly within a 2-mile radius of ${subjectAddress}.`,
+    `- Timeframe: Closed/Sold comps within the last 4 months ONLY (most recent first), plus current Active and Pending competing listings within 2 miles.`,
+    `- Criteria: Same property type (${property.propertyType || 'same property type'}), similar beds/baths, similar living area (${sqftWindow}), lot size, and condition.`,
     ``,
-    `PRESENTATION & ORGANIZATION (KEEP IT CLEAN & SCANNABLE):`,
-    `- Organize your response into clearly numbered sections with bold headings, clean tables, and concise bullet points (no cluttered paragraphs).`,
-    `- Section 1 — Subject Property & Pricing Snapshot (at-a-glance summary).`,
-    `- Section 2 — Comparable Properties Table (Sold in last 4 months + Pending + Active within 2 miles) with columns: Address | Status | Distance | Date | Price | $/Sq Ft | Beds/Baths | Sq Ft | DOM | Key Differences/Link.`,
-    `- Section 3 — Market & Valuation Breakdown: Median & average $/Sq Ft, average DOM, and specific upward/downward adjustments for our subject property's condition, lot, and upgrades.`,
-    `- Section 4 — Three Recommended Listing Prices (with exact dollar figures, $/Sq Ft, expected DOM, and clear rationale):`,
-    `  1. Competitive / Quick-Sale Price (Under Market Value): Priced below market to trigger immediate buyer urgency, maximum showings, multiple offers, and a fast sale.`,
-    `  2. Fair Market Price (Market Value): Accurate data-backed market price aligned with the 4-month, 2-mile comparable sales.`,
-    `  3. Aspirational Price (Slightly Over Market Value): Stretch list price to test top buyer demand, plus likely DOM impact and recommended price-reduction trigger.`,
-    `- Section 5 — Seller Presentation Talking Points: 3–4 short, client-friendly bullets ready to review live with the seller.`,
+    `EXACT STANDARD REPORT FORMAT (USE THIS IDENTICAL STRUCTURE IN BOTH CHAT & PDF):`,
+    `- Header: "Comparative Market Analysis" + Subject Property Address ONLY.`,
+    `- Section 1 — Subject Property Summary: Clean specs table with ONLY the physical property facts above (Address, Property Type, Beds, Baths, Sq Ft, Lot Size, Year Built, Stories, Garage, Condition). NO Seller Objective and NO Notes.`,
+    `- Section 2 — Comparable Properties Table (Closed/Sold in last 4 months + Pending + Active within 2 miles) with these EXACT columns:`,
+    `  Address | Status | Distance | Date | Price | $/Sq Ft | Beds/Baths | Sq Ft | Year | DOM | Link`,
+    `  (Include the Year Built and a real clickable Zillow/Redfin listing Link for every Closed, Pending, and Active property.)`,
+    `- Section 3 — Market & Valuation Breakdown: Verified median & average $/Sq Ft, average DOM, and brief condition/lot/size valuation notes.`,
+    `- Section 4 — Three Recommended Listing Prices (3 side-by-side cards with exact price, $/Sq Ft, expected DOM, and 1–2 sentence rationale):`,
+    `  1. Competitive / Quick-Sale Price`,
+    `  2. Fair Market Price`,
+    `  3. Aspirational Price`,
     ``,
-    `DELIVERABLE — BRANDED PDF REPORT:`,
-    `- Also generate and provide a downloadable, client-ready PDF report styled with our exact brand palette and typography:`,
-    `  * Colors: Deep Slate-Teal #244B52 (headers & table headers), Dark Ink #203B40 (primary text), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (backgrounds), Soft Sage #E9EDE4 (highlight cards & Fair Market box), Warm Amber-Gold #C48C4E / #A27B4D (accents, section kickers, Competitive box), Linen Borders #E8E3D8, Muted Slate #5E706E (captions).`,
-    `  * Fonts: Use Manrope (bold/semibold, geometric) for headings and price callouts, and DM Sans (clean, aligned numerals) for body text and tables (or closest embedded clean geometric sans-serif fallback if unavailable).`,
-    `  * Layout: Clean 2–3 page editorial layout with generous margins, a Deep Slate-Teal header banner, 3 side-by-side pricing tier cards, the formatted comps table, and the seller talking points.`,
+    `DELIVERABLE — STANDARDIZED PDF REPORT:`,
+    `- Generate and provide a downloadable PDF report matching the EXACT 4-section format above (zero extra pages, zero invented company names, zero Seller Objective/Notes on page 1):`,
+    `  * Colors: Deep Slate-Teal #244B52 (header banner & table headers), Dark Ink #203B40 (primary text), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (backgrounds), Soft Sage #E9EDE4 (Fair Market card & subtle row highlight), Warm Amber-Gold #C48C4E / #A27B4D (section kickers & Competitive card), Linen Borders #E8E3D8, Muted Slate #5E706E (captions).`,
+    `  * Fonts: Manrope (bold/semibold) for headings and price callouts, and DM Sans (regular/medium with aligned numerals) for body text and tables.`,
+    `  * Layout: Clean 2-page editorial layout with generous margins, the exact 4 sections above, clickable listing links in Section 2, and nothing else.`,
   ].join('\n');
 };
 
@@ -461,7 +457,7 @@ export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): strin
 
   return [
     `Search live listings and public records for ${target}.`,
-    `Keep your response strictly minimal and clean: ONLY return the 3 minimalistic tables below (no long paragraphs or commentary), and generate a downloadable PDF document containing those tables.`,
+    `STRICT RULES: Use ONLY real, verified data and links (NEVER fabricate or guess any numbers, dates, years, or URLs—write "N/A" if unverified). Do NOT add any brokerage/company name, extra commentary, or unrequested sections. ONLY return the 3 minimalistic tables below in this exact format and generate a downloadable PDF document containing ONLY these 3 tables.`,
     ``,
     hints.length > 0 ? `KNOWN DETAILS:\n${hints.join('\n')}\n` : '',
     `TABLE 1 — PROPERTY INFORMATION (2-column table: Field | Details):`,
@@ -484,10 +480,10 @@ export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): strin
     `- Closed / Sold properties within a 2-mile radius matching the same property criteria from the last 3 months.`,
     `- Columns: Address | Approx. Distance | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
     ``,
-    `DELIVERABLE — MINIMALISTIC BRANDED PDF DOCUMENT:`,
-    `- Generate and provide a downloadable 1–2 page PDF file with these 3 clean tables, styled with our app's exact palette and typography:`,
+    `DELIVERABLE — MINIMALISTIC PDF DOCUMENT:`,
+    `- Generate and provide a downloadable 1–2 page PDF file with ONLY these 3 clean tables (no invented company/brokerage names, no extra sections), styled with our app's exact palette and typography:`,
     `  * Colors: Deep Slate-Teal #244B52 (header bar & table headers), Dark Ink #203B40 (primary text), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (backgrounds), Soft Sage #E9EDE4 (subtle highlight/alternating rows), Warm Amber-Gold #C48C4E / #A27B4D (section kickers & accent rules), Linen Borders #E8E3D8 (thin table dividers), Muted Slate #5E706E (labels & small previous price).`,
-    `  * Fonts: Manrope (semibold/bold) for headings and prices, and DM Sans (regular/medium with aligned numerals) for table cells and labels (or closest clean geometric sans-serif fallback if unavailable).`,
+    `  * Fonts: Manrope (semibold/bold) for headings and prices, and DM Sans (regular/medium with aligned numerals) for table cells and labels.`,
     `  * Layout: Minimalistic editorial tables with generous margins, thin #E8E3D8 dividers, clickable listing links, and zero clutter.`,
   ]
     .filter(Boolean)
