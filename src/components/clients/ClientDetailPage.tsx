@@ -15,7 +15,6 @@ import {
 import { SentPropertiesManager } from '../properties/SentPropertiesManager';
 import { ClientCriteriaTab } from '../properties/ClientCriteriaTab';
 import { SellerPropertyTab } from '../properties/SellerPropertyTab';
-import { LiveCmaPage } from '../properties/LiveCmaPage';
 import {
   getRelativeDaysLabel,
   formatTimeAgo,
@@ -77,14 +76,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showUnsavedBanner, setShowUnsavedBanner] = useState(false);
 
-  type DetailTab = 'criteria' | 'seller_property' | 'live_cma' | 'properties' | 'follow_up' | 'activity';
+  type DetailTab = 'criteria' | 'seller_property' | 'properties' | 'follow_up' | 'activity';
   const getDefaultTabForType = (t: ClientType): DetailTab =>
     t === 'seller' || t === 'buyer_seller' ? 'seller_property' : 'criteria';
 
   const [activeTab, setActiveTab] = useState<DetailTab>(() =>
     getDefaultTabForType(client.type)
   );
-  const [isCmaFullscreen, setIsCmaFullscreen] = useState(false);
 
   const [followUpDate, setFollowUpDate] = useState(client.nextFollowUpDate);
   const [followUpNote, setFollowUpNote] = useState(client.nextFollowUpNote || '');
@@ -125,7 +123,6 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
   useEffect(() => {
     setActiveTab(getDefaultTabForType(client.type));
-    setIsCmaFullscreen(false);
     setIsEditingContact(false);
     setIsConfirmingDelete(false);
     setFollowUpDate(client.nextFollowUpDate);
@@ -149,10 +146,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       setActiveTab('seller_property');
     } else if (
       (client.type === 'buyer' || client.type === 'investor') &&
-      (activeTab === 'seller_property' || activeTab === 'live_cma')
+      activeTab === 'seller_property'
     ) {
       setActiveTab('criteria');
-      setIsCmaFullscreen(false);
     }
   }, [client.type, activeTab]);
 
@@ -736,31 +732,6 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               >
                 Property Information
               </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectTab('live_cma')}
-                aria-disabled={hasUnsavedCriteria && activeTab !== 'live_cma'}
-                title={
-                  hasUnsavedCriteria && activeTab !== 'live_cma'
-                    ? 'Save changes before opening Live CMA'
-                    : undefined
-                }
-                className={`relative min-h-[44px] sm:min-h-0 py-3 transition-colors whitespace-nowrap shrink-0 font-semibold flex items-center gap-1.5 ${
-                  activeTab === 'live_cma'
-                    ? 'text-[#2B4A4D] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#BC8D5C]'
-                    : hasUnsavedCriteria
-                    ? 'text-tan-400 cursor-not-allowed'
-                    : 'text-[#68736D] hover:text-[#2B4A4D] cursor-pointer'
-                }`}
-              >
-                <span>Live CMA</span>
-                {(client.sellerProperty?.cmaComps?.length || 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#EFEBE0] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
-                    {client.sellerProperty?.cmaComps?.length}
-                  </span>
-                )}
-              </button>
             </>
           )}
 
@@ -845,20 +816,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
         <div className="pt-1">
           {activeTab === 'seller_property' && (
             <div>
-              <SellerPropertyTab
-                client={client}
-                onOpenLiveCma={() => setActiveTab('live_cma')}
-              />
-            </div>
-          )}
-
-          {activeTab === 'live_cma' && (
-            <div>
-              <LiveCmaPage
-                client={client}
-                isFullscreen={isCmaFullscreen}
-                onToggleFullscreen={() => setIsCmaFullscreen((prev) => !prev)}
-              />
+              <SellerPropertyTab client={client} />
             </div>
           )}
 

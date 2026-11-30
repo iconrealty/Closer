@@ -7,23 +7,18 @@ import {
   Search,
   ExternalLink,
   Check,
-  MapPin,
-  Home,
-  SlidersHorizontal,
   Save,
   CheckCircle2,
   AlertTriangle,
   Lock,
   Copy,
-  TrendingUp,
   ChevronDown,
   ChevronUp,
-  Presentation,
+  Calculator,
 } from 'lucide-react';
 
 interface SellerPropertyTabProps {
   client: Client;
-  onOpenLiveCma?: () => void;
 }
 
 const PROPERTY_TYPES = [
@@ -66,7 +61,6 @@ function findCursorPosAfterDigits(formatted: string, digitCount: number): number
 
 export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   client,
-  onOpenLiveCma,
 }) => {
   const {
     saveSellerProperty,
@@ -141,8 +135,30 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   const [justSaved, setJustSaved] = useState(false);
   const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
   const [unsavedWarningMsg, setUnsavedWarningMsg] = useState<string | null>(null);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [showPromptPreview, setShowPromptPreview] = useState(false);
+
+  // Seller Net Proceeds Simulator state
+  const defaultSimPrice =
+    initial.marketPrice || initial.competitivePrice || initial.aspirationalPrice || 0;
+  const [simPriceInput, setSimPriceInput] = useState<string>(formatWithCommas(defaultSimPrice));
+  const [mortgagePayoffInput, setMortgagePayoffInput] = useState<string>('');
+  const [sellingCostPct, setSellingCostPct] = useState<number>(6);
+  const [escrowFeesInput, setEscrowFeesInput] = useState<string>('');
+  const [taxesFeesInput, setTaxesFeesInput] = useState<string>('');
+  const [creditsRepairsInput, setCreditsRepairsInput] = useState<string>('');
+  const [activeSimTier, setActiveSimTier] = useState<
+    'competitive' | 'market' | 'aspirational' | null
+  >(
+    initial.marketPrice
+      ? 'market'
+      : initial.competitivePrice
+      ? 'competitive'
+      : initial.aspirationalPrice
+      ? 'aspirational'
+      : null
+  );
+  const [copiedNetProceeds, setCopiedNetProceeds] = useState(false);
+
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetDraftFromClient = () => {
@@ -166,6 +182,17 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     setCompetitiveInput(formatWithCommas(next.competitivePrice));
     setMarketInput(formatWithCommas(next.marketPrice));
     setAspirationalInput(formatWithCommas(next.aspirationalPrice));
+    const nextSimDefault = next.marketPrice || next.competitivePrice || next.aspirationalPrice || 0;
+    setSimPriceInput(formatWithCommas(nextSimDefault));
+    setActiveSimTier(
+      next.marketPrice
+        ? 'market'
+        : next.competitivePrice
+        ? 'competitive'
+        : next.aspirationalPrice
+        ? 'aspirational'
+        : null
+    );
     setHasUnsavedChanges(false);
     setHasUnsavedCriteria(false);
     setUnsavedWarningMsg(null);
@@ -174,6 +201,12 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
 
   useEffect(() => {
     resetDraftFromClient();
+    setMortgagePayoffInput('');
+    setSellingCostPct(6);
+    setEscrowFeesInput('');
+    setTaxesFeesInput('');
+    setCreditsRepairsInput('');
+    setCopiedNetProceeds(false);
     setJustSaved(false);
   }, [client.id]);
 
@@ -209,7 +242,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   useEffect(() => {
     if (unsavedCriteriaWarningTick > 0 && hasUnsavedChanges) {
       setUnsavedWarningMsg(
-        'Save property information before searching ChatGPT for a CMA or leaving this page.'
+        'Save property information before opening the CMA Report or leaving this page.'
       );
       topBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -328,7 +361,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
 
   const handleBlockedSearch = () => {
     setUnsavedWarningMsg(
-      'Save property information first before searching ChatGPT for a CMA.'
+      'Save property information first before opening the CMA Report.'
     );
     triggerUnsavedCriteriaWarning();
     topBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -338,24 +371,118 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   const cmaPromptText = buildSellerCmaPrompt(currentPropertyPayload);
   const cmaChatGptHref = buildSellerCmaChatGptUrl(currentPropertyPayload);
 
-  const handleCopyPrompt = async () => {
-    if (hasUnsavedChanges) {
-      handleBlockedSearch();
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(cmaPromptText);
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2200);
-    } catch {
-      setShowPromptPreview(true);
-    }
-  };
-
   const competitiveVal = parseFormattedDigits(competitiveInput);
   const marketVal = parseFormattedDigits(marketInput);
   const aspirationalVal = parseFormattedDigits(aspirationalInput);
   const sqftVal = parseFormattedDigits(sqftInput);
+
+  const simPriceVal = parseFormattedDigits(simPriceInput);
+  const mortgagePayoffVal = parseFormattedDigits(mortgagePayoffInput);
+  const escrowFeesVal = parseFormattedDigits(escrowFeesInput);
+  const taxesFeesVal = parseFormattedDigits(taxesFeesInput);
+  const creditsRepairsVal = parseFormattedDigits(creditsRepairsInput);
+  const sellingCostsDollars = Math.round(simPriceVal * (sellingCostPct / 100));
+  const estimatedNetProceeds = Math.max(
+    0,
+    simPriceVal -
+      mortgagePayoffVal -
+      sellingCostsDollars -
+      escrowFeesVal -
+      taxesFeesVal -
+      creditsRepairsVal
+  );
+
+  const handleSimCommaChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (val: string) => void
+  ) => {
+    const input = e.target;
+    const raw = input.value;
+    const cursorPos = input.selectionStart ?? raw.length;
+    const digitsBeforeCursor = raw.slice(0, cursorPos).replace(/\D/g, '').length;
+    const digitsOnly = raw.replace(/\D/g, '').slice(0, 9);
+    const formatted = digitsOnly ? Number(digitsOnly).toLocaleString('en-US') : '';
+
+    setter(formatted);
+
+    requestAnimationFrame(() => {
+      const nextPos = findCursorPosAfterDigits(formatted, digitsBeforeCursor);
+      input.setSelectionRange(nextPos, nextPos);
+    });
+  };
+
+  const handleSelectTierForSimulator = (
+    tier: 'competitive' | 'market' | 'aspirational',
+    val: number
+  ) => {
+    setActiveSimTier(tier);
+    if (val > 0) {
+      setSimPriceInput(formatWithCommas(val));
+    }
+  };
+
+  const handleCopyNetProceedsText = async () => {
+    const propertyLine = [
+      address.trim(),
+      city.trim(),
+      [stateCode.trim(), zipCode.trim()].filter(Boolean).join(' '),
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const lines: string[] = ['ESTIMATED SELLER NET PROCEEDS'];
+    if (propertyLine) {
+      lines.push(`Property: ${propertyLine}`);
+    }
+    lines.push('');
+    lines.push(`Sale Price: ${formatCurrency(simPriceVal)}`);
+
+    const deductions: string[] = [];
+    if (mortgagePayoffVal > 0) {
+      deductions.push(`- Mortgage Payoff: -${formatCurrency(mortgagePayoffVal)}`);
+    }
+    if (sellingCostsDollars > 0) {
+      deductions.push(
+        `- Selling & Closing Costs (${sellingCostPct}%): -${formatCurrency(sellingCostsDollars)}`
+      );
+    }
+    if (escrowFeesVal > 0) {
+      deductions.push(`- Escrow Fees: -${formatCurrency(escrowFeesVal)}`);
+    }
+    if (taxesFeesVal > 0) {
+      deductions.push(`- Taxes Fees: -${formatCurrency(taxesFeesVal)}`);
+    }
+    if (creditsRepairsVal > 0) {
+      deductions.push(`- Repairs / Credits: -${formatCurrency(creditsRepairsVal)}`);
+    }
+
+    if (deductions.length > 0) {
+      lines.push('');
+      lines.push('Estimated Costs & Payoffs:');
+      lines.push(...deductions);
+    }
+
+    lines.push('');
+    lines.push(`Total Estimated Net Proceeds: ${formatCurrency(estimatedNetProceeds)}`);
+
+    const summaryText = lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      setCopiedNetProceeds(true);
+      setTimeout(() => setCopiedNetProceeds(false), 2400);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = summaryText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setCopiedNetProceeds(true);
+      setTimeout(() => setCopiedNetProceeds(false), 2400);
+    }
+  };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -409,11 +536,11 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 type="button"
                 onClick={handleBlockedSearch}
                 aria-disabled="true"
-                title="Save property information first to run ChatGPT CMA search"
+                title="Save property information first to open CMA Report"
                 className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
               >
                 <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
-                <span>Search CMA in ChatGPT</span>
+                <span>CMA Report</span>
               </button>
             ) : (
               <a
@@ -423,68 +550,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer group"
               >
                 <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span>Search CMA in ChatGPT</span>
+                <span>CMA Report</span>
                 <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85 group-hover:opacity-100" />
               </a>
-            )}
-
-            <button
-              type="button"
-              onClick={handleCopyPrompt}
-              aria-disabled={hasUnsavedChanges}
-              title={
-                hasUnsavedChanges
-                  ? 'Save property information first to copy CMA prompt'
-                  : 'Copy full ChatGPT CMA prompt'
-              }
-              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold border transition-colors ${
-                hasUnsavedChanges
-                  ? 'bg-tan-100 text-tan-500 border-tan-300 cursor-not-allowed'
-                  : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 cursor-pointer'
-              }`}
-            >
-              {copiedPrompt ? (
-                <>
-                  <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-olive-700" />
-                  <span>Copied Prompt</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                  <span>Copy CMA Prompt</span>
-                </>
-              )}
-            </button>
-
-            {onOpenLiveCma && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedChanges) {
-                    handleBlockedSearch();
-                    return;
-                  }
-                  onOpenLiveCma();
-                }}
-                aria-disabled={hasUnsavedChanges}
-                title={
-                  hasUnsavedChanges
-                    ? 'Save property information first to open Live CMA'
-                    : 'Open interactive Live CMA presentation & PDF page'
-                }
-                className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors ${
-                  hasUnsavedChanges
-                    ? 'bg-tan-100 text-tan-500 border border-tan-300 cursor-not-allowed'
-                    : 'bg-amber-700 hover:bg-amber-800 text-cream shadow-xs cursor-pointer'
-                }`}
-              >
-                {hasUnsavedChanges ? (
-                  <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
-                ) : (
-                  <Presentation className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
-                )}
-                <span>Live CMA Page</span>
-              </button>
             )}
 
             {hasUnsavedChanges && (
@@ -535,17 +603,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
             <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
               Subject property
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-                1. Property Address &amp; Location
-              </h3>
-            </div>
-            <p className="text-sm sm:text-xs text-tan-500 mt-1">
-              Used as the center point for the 2-mile radius CMA comparable search.
-            </p>
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+              1. Property Address &amp; Location
+            </h3>
           </div>
           {hasUnsavedChanges && (
             <span className="text-xs font-medium text-rust-600">Unsaved changes</span>
@@ -625,17 +685,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
             Property specifications
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-              <Home className="w-4 h-4" />
-            </div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-              2. Type, Size &amp; Layout
-            </h3>
-          </div>
-          <p className="text-sm sm:text-xs text-tan-500 mt-1">
-            Comps in ChatGPT are matched strictly to this property type, bed/bath count, and square footage.
-          </p>
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            2. Type, Size &amp; Layout
+          </h3>
         </div>
 
         {/* Property Type */}
@@ -817,14 +869,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
             Property condition &amp; story
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-              <SlidersHorizontal className="w-4 h-4" />
-            </div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-              3. Condition, Upgrades &amp; Selling Timeline
-            </h3>
-          </div>
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            3. Condition, Upgrades &amp; Selling Timeline
+          </h3>
         </div>
 
         <div className="space-y-2">
@@ -909,36 +956,46 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         </div>
       </div>
 
-      {/* SECTION 4: 3-TIER CMA PRICING STRATEGY */}
-      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
+      {/* SECTION 4: 3-TIER CMA PRICING STRATEGY + SELLER NET PROCEEDS SIMULATOR */}
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-[#EEE9DF]">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
               CMA pricing tiers
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-                4. Recorded CMA Price Recommendations
-              </h3>
-            </div>
-            <p className="text-sm sm:text-xs text-tan-500 mt-1">
-              After running the ChatGPT CMA search, save the 3 pricing recommendations here for your listing presentation.
-            </p>
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+              4. Recorded CMA Price Recommendations
+            </h3>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Tier 1: Competitive / Quick Sale */}
-          <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-              1. Competitive Price
+          <div
+            className={`p-3.5 rounded-xl bg-amber-50/60 border space-y-2 transition-all ${
+              activeSimTier === 'competitive'
+                ? 'border-amber-600 ring-2 ring-amber-500/25'
+                : 'border-amber-200/80'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                1. Competitive Price
+              </div>
+              {competitiveVal > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTierForSimulator('competitive', competitiveVal)}
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                    activeSimTier === 'competitive'
+                      ? 'bg-amber-700 text-cream'
+                      : 'bg-cream/80 hover:bg-amber-100 text-amber-900 border border-amber-300/70'
+                  }`}
+                >
+                  {activeSimTier === 'competitive' ? 'Simulating' : 'Simulate'}
+                </button>
+              )}
             </div>
-            <p className="text-xs text-tan-600 leading-snug">
-              Under market value for rapid traffic &amp; quick sale.
-            </p>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold text-sm sm:text-xs">
                 $
@@ -947,7 +1004,13 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 type="text"
                 inputMode="numeric"
                 value={competitiveInput}
-                onChange={(e) => handleCommaNumericChange(e, setCompetitiveInput)}
+                onChange={(e) => {
+                  handleCommaNumericChange(e, setCompetitiveInput);
+                  if (activeSimTier === 'competitive') {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setSimPriceInput(digits ? Number(digits).toLocaleString('en-US') : '');
+                  }
+                }}
                 placeholder="e.g. 925,000"
                 className="w-full min-h-[42px] sm:min-h-0 bg-cream border border-amber-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
               />
@@ -960,13 +1023,31 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           </div>
 
           {/* Tier 2: Fair Market Price */}
-          <div className="p-3.5 rounded-xl bg-olive-50/75 border border-olive-200 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-olive-800">
-              2. Fair Market Price
+          <div
+            className={`p-3.5 rounded-xl bg-olive-50/75 border space-y-2 transition-all ${
+              activeSimTier === 'market'
+                ? 'border-olive-700 ring-2 ring-olive-700/20'
+                : 'border-olive-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-olive-800">
+                2. Fair Market Price
+              </div>
+              {marketVal > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTierForSimulator('market', marketVal)}
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                    activeSimTier === 'market'
+                      ? 'bg-olive-700 text-cream'
+                      : 'bg-cream/80 hover:bg-olive-100 text-olive-900 border border-olive-300/80'
+                  }`}
+                >
+                  {activeSimTier === 'market' ? 'Simulating' : 'Simulate'}
+                </button>
+              )}
             </div>
-            <p className="text-xs text-tan-600 leading-snug">
-              Aligned with 4-month comps within a 2-mile radius.
-            </p>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold text-sm sm:text-xs">
                 $
@@ -975,7 +1056,14 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 type="text"
                 inputMode="numeric"
                 value={marketInput}
-                onChange={(e) => handleCommaNumericChange(e, setMarketInput)}
+                onChange={(e) => {
+                  handleCommaNumericChange(e, setMarketInput);
+                  if (activeSimTier === 'market' || !simPriceInput) {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setSimPriceInput(digits ? Number(digits).toLocaleString('en-US') : '');
+                    setActiveSimTier('market');
+                  }
+                }}
                 placeholder="e.g. 975,000"
                 className="w-full min-h-[42px] sm:min-h-0 bg-cream border border-olive-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
               />
@@ -988,13 +1076,31 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           </div>
 
           {/* Tier 3: Aspirational Price */}
-          <div className="p-3.5 rounded-xl bg-tan-50 border border-tan-300 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-olive-900">
-              3. Aspirational Price
+          <div
+            className={`p-3.5 rounded-xl bg-tan-50 border space-y-2 transition-all ${
+              activeSimTier === 'aspirational'
+                ? 'border-olive-800 ring-2 ring-olive-700/20'
+                : 'border-tan-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-olive-900">
+                3. Aspirational Price
+              </div>
+              {aspirationalVal > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTierForSimulator('aspirational', aspirationalVal)}
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                    activeSimTier === 'aspirational'
+                      ? 'bg-olive-800 text-cream'
+                      : 'bg-cream hover:bg-tan-100 text-olive-900 border border-tan-300'
+                  }`}
+                >
+                  {activeSimTier === 'aspirational' ? 'Simulating' : 'Simulate'}
+                </button>
+              )}
             </div>
-            <p className="text-xs text-tan-600 leading-snug">
-              Slightly over market value to test upper demand.
-            </p>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold text-sm sm:text-xs">
                 $
@@ -1003,7 +1109,13 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 type="text"
                 inputMode="numeric"
                 value={aspirationalInput}
-                onChange={(e) => handleCommaNumericChange(e, setAspirationalInput)}
+                onChange={(e) => {
+                  handleCommaNumericChange(e, setAspirationalInput);
+                  if (activeSimTier === 'aspirational') {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setSimPriceInput(digits ? Number(digits).toLocaleString('en-US') : '');
+                  }
+                }}
                 placeholder="e.g. 1,035,000"
                 className="w-full min-h-[42px] sm:min-h-0 bg-cream border border-tan-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
               />
@@ -1013,6 +1125,168 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 {formatCurrency(Math.round(aspirationalVal / sqftVal))}/sq ft
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Seller Net Proceeds Simulator */}
+        <div className="pt-4 border-t border-[#EEE9DF] space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calculator className="w-4 h-4 text-olive-700" />
+              <h4 className="font-display text-base font-semibold text-[#2C484B]">
+                Seller Net Proceeds Simulator
+              </h4>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label className="block text-tan-600 font-medium mb-1">
+                Simulated Sale Price
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold">
+                  $
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={simPriceInput}
+                  onChange={(e) => {
+                    setActiveSimTier(null);
+                    handleSimCommaChange(e, setSimPriceInput);
+                  }}
+                  placeholder="e.g. 975,000"
+                  className="w-full min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-tan-600 font-medium mb-1">
+                Est. Mortgage Payoff
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold">
+                  $
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={mortgagePayoffInput}
+                  onChange={(e) => handleSimCommaChange(e, setMortgagePayoffInput)}
+                  placeholder="e.g. 350,000"
+                  className="w-full min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-tan-600 font-medium mb-1">
+                Selling &amp; Closing Costs (%)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="15"
+                  value={sellingCostPct}
+                  onChange={(e) => setSellingCostPct(Number(e.target.value) || 0)}
+                  className="w-24 min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg px-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                />
+                <span className="text-tan-600 tabular-nums">
+                  ({formatCurrency(sellingCostsDollars)})
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-tan-600 font-medium mb-1">
+                Escrow Fees
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold">
+                  $
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={escrowFeesInput}
+                  onChange={(e) => handleSimCommaChange(e, setEscrowFeesInput)}
+                  placeholder="e.g. 2,500"
+                  className="w-full min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-tan-600 font-medium mb-1">
+                Taxes Fees
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold">
+                  $
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={taxesFeesInput}
+                  onChange={(e) => handleSimCommaChange(e, setTaxesFeesInput)}
+                  placeholder="e.g. 1,500"
+                  className="w-full min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-tan-600 font-medium mb-1">
+                Est. Repairs / Credits
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-tan-500 font-semibold">
+                  $
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={creditsRepairsInput}
+                  onChange={(e) => handleSimCommaChange(e, setCreditsRepairsInput)}
+                  placeholder="e.g. 5,000"
+                  className="w-full min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg pl-7 pr-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-olive-700 text-cream p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-amber-200 font-bold block">
+                Estimated Net Proceeds
+              </span>
+            </div>
+            <div className="flex items-center justify-between sm:justify-end gap-4">
+              <div className="font-display text-2xl sm:text-3xl font-bold text-cream tabular-nums">
+                {formatCurrency(estimatedNetProceeds)}
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyNetProceedsText}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cream/15 hover:bg-cream/25 text-cream border border-cream/25 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                {copiedNetProceeds ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-amber-200" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1092,7 +1366,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               Preview ChatGPT CMA Prompt (2-Mile Radius · Last 4 Months · 3 Pricing Tiers)
             </span>
             <span className="text-[11px] text-tan-500">
-              Click to inspect the exact prompt sent when you click Search CMA in ChatGPT.
+              Click to inspect the exact prompt sent when you click CMA Report.
             </span>
           </div>
           {showPromptPreview ? (
