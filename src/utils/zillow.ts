@@ -424,5 +424,65 @@ export const buildSellerCmaChatGptUrl = (property: SellerCmaPromptInput): string
   return `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
 };
 
+export interface BuyerPropertyPromptInput {
+  address?: string;
+  url?: string;
+  price?: number;
+  beds?: number;
+  baths?: number;
+  sqft?: number;
+  propertyTypes?: string[];
+  notes?: string;
+}
+
+/**
+ * Generates a clean ChatGPT prompt returning ONLY the property information
+ * in a minimalistic table + a downloadable PDF styled with the app's colors and fonts.
+ */
+export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): string => {
+  const target = input.address?.trim() || input.url?.trim() || 'this property';
+  const hints: string[] = [];
+  if (input.address?.trim()) hints.push(`- Address: ${input.address.trim()}`);
+  if (input.url?.trim()) hints.push(`- Listing Link: ${input.url.trim()}`);
+  if (input.price && input.price > 0) hints.push(`- Current Price: $${input.price.toLocaleString()}`);
+  if (input.beds) hints.push(`- Beds: ${input.beds}`);
+  if (input.baths) hints.push(`- Baths: ${input.baths}`);
+  if (input.sqft) hints.push(`- Sq Ft: ${input.sqft.toLocaleString()}`);
+  if (input.propertyTypes && input.propertyTypes.length > 0) {
+    hints.push(`- Property Criteria: ${input.propertyTypes.join(', ')}`);
+  }
+
+  return [
+    `Search live listings and public records for ${target}.`,
+    `Keep your response strictly minimal and clean: ONLY return the property information in a single, nice minimalistic table (no extra paragraphs, no comps lists, no commentary), and generate a downloadable 1-page PDF document of that table.`,
+    ``,
+    hints.length > 0 ? `KNOWN DETAILS:\n${hints.join('\n')}\n` : '',
+    `PROPERTY INFORMATION TABLE (include ONLY these rows in a clean 2-column table: Field | Details):`,
+    `- Address`,
+    `- Listing Agent Name & Phone Number`,
+    `- Beds / Baths`,
+    `- Sq Ft (Living Area)`,
+    `- Lot Size`,
+    `- Year Built`,
+    `- Days on Market (DOM)`,
+    `- Price (if the price was lowered, show a downward arrow ↓ and place the previous price next to it in smaller muted text)`,
+    `- Important Notes (number of units / ADU, HOA fee & details, solar panels owned/leased, key disclosures)`,
+    `- Listing Link`,
+    ``,
+    `DELIVERABLE — MINIMALISTIC BRANDED PDF DOCUMENT:`,
+    `- Generate and provide a downloadable 1-page PDF file containing ONLY this property information table, styled to match our app's exact palette and typography:`,
+    `  * Colors: Deep Slate-Teal #244B52 (header bar & table header), Dark Ink #203B40 (primary text & values), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (page and card backgrounds), Soft Sage #E9EDE4 (subtle alternating or highlight row), Warm Amber-Gold #C48C4E / #A27B4D (small uppercase kicker & accent rule), Linen Borders #E8E3D8 (thin hairline table dividers), Muted Slate #5E706E (field labels & small previous price).`,
+    `  * Fonts: Manrope (semibold/bold) for the property address heading and price, and DM Sans (regular/medium with aligned numerals) for table labels and details (or closest clean geometric sans-serif fallback if unavailable).`,
+    `  * Layout: Minimalistic, airy 1-page editorial sheet with generous margins, thin #E8E3D8 horizontal dividers, crisp typography, and zero clutter.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+};
+
+export const buildBuyerPropertyChatGptUrl = (input: BuyerPropertyPromptInput): string => {
+  const prompt = buildBuyerPropertyPrompt(input);
+  return `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
+};
+
 export type RedfinCriteria = PropertySearchCriteria;
 export const buildRedfinSearchQueryUrl = buildRedfinSearchUrl;

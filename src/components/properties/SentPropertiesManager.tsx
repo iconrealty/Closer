@@ -7,6 +7,7 @@ import {
   isOneHomePropertyUrl,
   resolveRemotePropertyUrl,
 } from '../../utils/propertyParser';
+import { buildBuyerPropertyChatGptUrl } from '../../utils/zillow';
 import {
   ExternalLink,
   Plus,
@@ -21,6 +22,7 @@ import {
   Edit2,
   X,
   Loader2,
+  Search,
 } from 'lucide-react';
 
 interface SentPropertiesManagerProps {
@@ -38,7 +40,8 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
   client,
   onOpenCompose,
 }) => {
-  const { addSentProperty, updateSentProperty, updateSentPropertyStatus, deleteSentProperty } = useCrm();
+  const { addSentProperty, updateSentProperty, updateSentPropertyStatus, deleteSentProperty } =
+    useCrm();
 
   const [isAdding, setIsAdding] = useState(false);
   const [editingPropertyId, setEditingPropertyId] = useState<string | null>(null);
@@ -61,7 +64,9 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [activeFilter, setActiveFilter] = useState<'all' | 'to_show' | 'showing_scheduled' | 'shown'>('all');
+  const [activeFilter, setActiveFilter] = useState<
+    'all' | 'to_show' | 'showing_scheduled' | 'shown'
+  >('all');
   const [deletingPropId, setDeletingPropId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -244,10 +249,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
 
   const buildSmsShareText = (prop: SentProperty) => {
     const clientFirstName = client.firstName || client.name.split(' ')[0] || 'Client';
-    const parts = [
-      `Hi ${clientFirstName}, Check this property.`,
-      prop.address,
-    ];
+    const parts = [`Hi ${clientFirstName}, Check this property.`, prop.address];
     if (prop.url) {
       parts.push(prop.url);
     }
@@ -299,16 +301,30 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
     return p.status === activeFilter;
   });
 
+  const formPriceNum = price ? parseFloat(price.replace(/[^0-9.]/g, '')) : undefined;
+  const formChatGptHref = buildBuyerPropertyChatGptUrl({
+    address: address.trim() || undefined,
+    url: url.trim() || undefined,
+    price: formPriceNum && !Number.isNaN(formPriceNum) ? formPriceNum : undefined,
+    propertyTypes: client.propertyTypes,
+  });
+
   const getStatusBadge = (st: SentPropertyStatus) => {
     switch (st) {
       case 'to_show':
         return { label: 'To Show', classes: 'bg-tan-50 text-olive-900 border-tan-300' };
       case 'showing_scheduled':
-        return { label: 'Showing Scheduled', classes: 'bg-olive-50 text-olive-900 border-olive-200' };
+        return {
+          label: 'Showing Scheduled',
+          classes: 'bg-olive-50 text-olive-900 border-olive-200',
+        };
       case 'shown':
         return { label: 'Shown / Toured', classes: 'bg-tan-100 text-olive-800 border-tan-300' };
       case 'interested':
-        return { label: 'Client Interested', classes: 'bg-olive-100 text-olive-900 border-olive-200' };
+        return {
+          label: 'Client Interested',
+          classes: 'bg-olive-100 text-olive-900 border-olive-200',
+        };
       case 'offer_submitted':
         return { label: 'Offer Submitted', classes: 'bg-olive-700 text-cream border-olive-800' };
       case 'rejected':
@@ -337,7 +353,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
             Properties to Show ({sentList.length})
           </h2>
           <p className="text-sm sm:text-xs text-tan-500 mt-0.5">
-            Log properties sent to {client.firstName || client.name}, share links &amp; addresses, and open listings.
+            Log properties sent to {client.firstName || client.name}, search in ChatGPT, share links &amp; addresses, and open listings.
           </p>
         </div>
 
@@ -385,10 +401,21 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
           onSubmit={handleSaveProperty}
           className="bg-tan-50 border border-tan-300 rounded-xl p-4 sm:p-5 space-y-4 sm:space-y-3.5"
         >
-          <div className="flex items-center justify-between pb-2.5 border-b border-tan-200">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-tan-200 flex-wrap">
             <h3 className="text-sm sm:text-xs font-semibold text-olive-900">
               {editingPropertyId ? 'Edit Property Log' : 'Log Property'}
             </h3>
+
+            <a
+              href={formChatGptHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-olive-700 hover:bg-olive-800 text-cream rounded-lg text-xs font-semibold transition-colors"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search in ChatGPT</span>
+              <ExternalLink className="w-3 h-3 opacity-85" />
+            </a>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm sm:text-xs">
@@ -620,6 +647,15 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
           {filteredList.map((prop) => {
             const statusBadge = getStatusBadge(prop.status);
             const isCopied = copiedId === prop.id;
+            const chatGptHref = buildBuyerPropertyChatGptUrl({
+              address: prop.address,
+              url: prop.url,
+              price: prop.price,
+              beds: prop.beds,
+              baths: prop.baths,
+              sqft: prop.constructionSqft,
+              propertyTypes: client.propertyTypes,
+            });
 
             return (
               <div
@@ -635,7 +671,9 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                       </h3>
                       {prop.price !== undefined && (
                         <>
-                          <span className="text-tan-300" aria-hidden="true">·</span>
+                          <span className="text-tan-300" aria-hidden="true">
+                            ·
+                          </span>
                           <span className="text-base sm:text-sm font-semibold text-olive-700 tabular-nums">
                             {formatCurrency(prop.price)}
                           </span>
@@ -651,7 +689,8 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                           <span className="inline-flex items-center gap-1 text-olive-700 font-medium">
                             <Calendar className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                             <span>
-                              Tour: {prop.showingDate} {prop.showingTime ? `at ${prop.showingTime}` : ''}
+                              Tour: {prop.showingDate}{' '}
+                              {prop.showingTime ? `at ${prop.showingTime}` : ''}
                             </span>
                           </span>
                         </>
@@ -671,14 +710,20 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                     )}
 
                     {prop.notes && (
-                      <p className="text-sm sm:text-xs text-tan-600 pt-0.5 leading-relaxed">{prop.notes}</p>
+                      <p className="text-sm sm:text-xs text-tan-600 pt-0.5 leading-relaxed">
+                        {prop.notes}
+                      </p>
                     )}
                   </div>
 
                   <select
                     value={prop.status}
                     onChange={(e) =>
-                      updateSentPropertyStatus(client.id, prop.id, e.target.value as SentPropertyStatus)
+                      updateSentPropertyStatus(
+                        client.id,
+                        prop.id,
+                        e.target.value as SentPropertyStatus
+                      )
                     }
                     className={`w-full sm:w-auto min-h-[42px] sm:min-h-0 text-sm sm:text-xs font-medium rounded-xl sm:rounded-lg px-3 py-2 sm:px-2.5 sm:py-1 border transition-colors focus:outline-none cursor-pointer shrink-0 self-start ${statusBadge.classes}`}
                   >
@@ -693,13 +738,24 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
 
                 {/* Actions Footer */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-3 sm:pt-2.5 border-t border-tan-100 gap-2.5 sm:gap-2 text-sm sm:text-xs">
-                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <a
+                      href={chatGptHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 bg-olive-700 hover:bg-olive-800 text-cream font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs transition-colors"
+                    >
+                      <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                      <span>Search in ChatGPT</span>
+                      <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85" />
+                    </a>
+
                     {prop.url && (
                       <a
                         href={prop.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 bg-olive-700 hover:bg-olive-800 text-cream font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs transition-colors"
+                        className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 bg-olive-50 hover:bg-olive-100 text-olive-800 border border-olive-200 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs transition-colors"
                       >
                         <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         <span>Open Listing</span>
@@ -709,9 +765,13 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopyAddressAndLink(prop)}
-                      className={`${prop.url ? '' : 'col-span-2'} min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 bg-tan-100 hover:bg-tan-200 text-olive-900 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs transition-colors cursor-pointer`}
+                      className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 bg-tan-100 hover:bg-tan-200 text-olive-900 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs transition-colors cursor-pointer"
                     >
-                      {isCopied ? <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-olive-700" /> : <Copy className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
+                      {isCopied ? (
+                        <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-olive-700" />
+                      ) : (
+                        <Copy className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                      )}
                       <span className="truncate">{isCopied ? 'Copied' : 'Copy Address & Link'}</span>
                     </button>
                   </div>
@@ -746,7 +806,9 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
 
                     {deletingPropId === prop.id ? (
                       <div className="flex items-center gap-1.5 bg-rust-50 border border-rust-200 rounded-xl sm:rounded-lg px-2.5 py-1.5 sm:px-2 sm:py-1">
-                        <span className="text-xs sm:text-[11px] font-medium text-rust-700">Delete?</span>
+                        <span className="text-xs sm:text-[11px] font-medium text-rust-700">
+                          Delete?
+                        </span>
                         <button
                           type="button"
                           onClick={() => {

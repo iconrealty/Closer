@@ -2,11 +2,8 @@ import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { Client, SentProperty, SentPropertyStatus, formatClientDisplayName } from '../../types/crm';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import {
-  Printer,
-  Search,
-  ExternalLink,
-} from 'lucide-react';
+import { buildBuyerPropertyChatGptUrl } from '../../utils/zillow';
+import { Printer, Search, ExternalLink } from 'lucide-react';
 
 interface AllPropertiesToPageViewProps {
   onOpenClient: (client: Client) => void;
@@ -53,12 +50,8 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
       {/* Minimal Header */}
       <div className="px-3.5 py-3 border-b border-tan-200 bg-cream flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-base sm:text-sm font-bold text-olive-900">
-            Properties to Show
-          </h1>
-          <span className="text-sm sm:text-xs text-tan-500 tabular-nums">
-            ({filtered.length})
-          </span>
+          <h1 className="text-base sm:text-sm font-bold text-olive-900">Properties to Show</h1>
+          <span className="text-sm sm:text-xs text-tan-500 tabular-nums">({filtered.length})</span>
         </div>
 
         <button
@@ -123,6 +116,15 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {filtered.map(({ client, property }) => {
               const displayName = formatClientDisplayName(client);
+              const chatGptHref = buildBuyerPropertyChatGptUrl({
+                address: property.address,
+                url: property.url,
+                price: property.price,
+                beds: property.beds,
+                baths: property.baths,
+                sqft: property.constructionSqft,
+                propertyTypes: client.propertyTypes,
+              });
 
               return (
                 <div
@@ -172,7 +174,9 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
                       ) : (
                         <span className="text-tan-500">Price not set</span>
                       )}
-                      <span className="text-tan-300" aria-hidden="true">·</span>
+                      <span className="text-tan-300" aria-hidden="true">
+                        ·
+                      </span>
                       <span className="text-xs sm:text-[11px] text-tan-500">
                         Logged {formatDate(property.sentAt)}
                       </span>
@@ -190,25 +194,38 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
                     )}
 
                     {property.notes && (
-                      <p className="text-sm sm:text-xs text-tan-600 line-clamp-2">{property.notes}</p>
+                      <p className="text-sm sm:text-xs text-tan-600 line-clamp-2">
+                        {property.notes}
+                      </p>
                     )}
                   </div>
 
                   {/* Footer */}
-                  <div className="flex items-center justify-between text-sm sm:text-xs pt-3 sm:pt-2.5 border-t border-tan-100 gap-2">
-                    {property.url ? (
+                  <div className="flex items-center justify-between text-sm sm:text-xs pt-3 sm:pt-2.5 border-t border-tan-100 gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <a
-                        href={property.url}
+                        href={chatGptHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 sm:px-2.5 py-2 sm:py-1 bg-olive-700 hover:bg-olive-800 text-cream font-medium rounded-lg sm:rounded-md text-sm sm:text-[11px] transition-colors"
+                        className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 bg-olive-700 hover:bg-olive-800 text-cream font-medium rounded-lg sm:rounded-md text-sm sm:text-[11px] transition-colors"
                       >
-                        <ExternalLink className="w-4 h-4 sm:w-3 sm:h-3" />
-                        <span>Open Listing</span>
+                        <Search className="w-4 h-4 sm:w-3 sm:h-3" />
+                        <span>Search in ChatGPT</span>
+                        <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85" />
                       </a>
-                    ) : (
-                      <span className="text-tan-400 text-xs sm:text-[11px]">No listing link</span>
-                    )}
+
+                      {property.url && (
+                        <a
+                          href={property.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 bg-olive-50 hover:bg-olive-100 text-olive-800 border border-olive-200 font-medium rounded-lg sm:rounded-md text-sm sm:text-[11px] transition-colors"
+                        >
+                          <ExternalLink className="w-4 h-4 sm:w-3 sm:h-3" />
+                          <span>Open Listing</span>
+                        </a>
+                      )}
+                    </div>
 
                     <button
                       type="button"

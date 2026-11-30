@@ -16,12 +16,17 @@ import {
 import { db, GoogleSessionUser } from './firebaseAuth';
 import { handleFirestoreError, OperationType } from './firestoreError';
 import {
+  BuyerOfferEstimate,
+  BuyerPropertyComp,
+  BuyerPropertySource,
   Client,
   ClientStage,
   ClientType,
   Priority,
   SellerCmaComp,
   SellerPropertyInfo,
+  SentProperty,
+  SentPropertyStatus,
   formatClientDisplayName,
   normalizeLeadSource,
 } from '../types/crm';
@@ -167,6 +172,193 @@ export function sanitizeSellerProperty(raw: unknown): SellerPropertyInfo | undef
   return out;
 }
 
+const VALID_SENT_STATUSES: readonly SentPropertyStatus[] = [
+  'to_show',
+  'showing_scheduled',
+  'shown',
+  'interested',
+  'offer_submitted',
+  'sent',
+  'rejected',
+];
+
+function sanitizeSafeHttpUrl(raw: unknown, maxLen = 1000): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, maxLen);
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+export function sanitizeSentProperties(rawList: unknown): SentProperty[] {
+  if (!Array.isArray(rawList)) return [];
+
+  return rawList
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .slice(0, 200)
+    .map((item, idx): SentProperty => {
+      const statusRaw = typeof item.status === 'string' ? item.status : 'to_show';
+      const status: SentPropertyStatus = VALID_SENT_STATUSES.includes(
+        statusRaw as SentPropertyStatus
+      )
+        ? (statusRaw as SentPropertyStatus)
+        : 'to_show';
+
+      const prop: SentProperty = {
+        id: sanitizeId(typeof item.id === 'string' ? item.id : `prop-${Date.now()}-${idx}`),
+        address: clampString(item.address, 240).trim() || 'Property Address',
+        sentAt: clampString(item.sentAt, 64) || new Date().toISOString(),
+        status,
+      };
+
+      const safeUrl = sanitizeSafeHttpUrl(item.url, 1000);
+      if (safeUrl) prop.url = safeUrl;
+
+      const price = finiteNumberOrUndefined(item.price);
+      if (price !== undefined && price > 0) prop.price = Math.round(price);
+
+      const previousPrice = finiteNumberOrUndefined(item.previousPrice);
+      if (previousPrice !== undefined && previousPrice > 0) {
+        prop.previousPrice = Math.round(previousPrice);
+      }
+
+      const beds = finiteNumberOrUndefined(item.beds);
+      if (beds !== undefined && beds >= 0) prop.beds = beds;
+
+      const baths = finiteNumberOrUndefined(item.baths);
+      if (baths !== undefined && baths >= 0) prop.baths = baths;
+
+      const yearBuilt = finiteNumberOrUndefined(item.yearBuilt);
+      if (yearBuilt !== undefined && yearBuilt >= 1600 && yearBuilt <= 2100) {
+        prop.yearBuilt = Math.round(yearBuilt);
+      }
+
+      const lotSqft = clampString(item.lotSqft, 80).trim();
+      if (lotSqft) prop.lotSqft = lotSqft;
+
+      const constructionSqft = finiteNumberOrUndefined(item.constructionSqft);
+      if (constructionSqft !== undefined && constructionSqft > 0) {
+        prop.constructionSqft = Math.round(constructionSqft);
+      }
+
+      const hoa = clampString(item.hoa, 80).trim();
+      if (hoa) prop.hoa = hoa;
+
+      const garage = clampString(item.garage, 80).trim();
+      if (garage) prop.garage = garage;
+
+      const listingAgentName = clampString(item.listingAgentName, 120).trim();
+      if (listingAgentName) prop.listingAgentName = listingAgentName;
+
+      const listingAgentPhone = clampString(item.listingAgentPhone, 40).trim();
+      if (listingAgentPhone) prop.listingAgentPhone = listingAgentPhone;
+
+      const dom = finiteNumberOrUndefined(item.dom);
+      if (dom !== undefined && dom >= 0) prop.dom = Math.round(dom);
+
+      const notes = clampString(item.notes, 3000).trim();
+      if (notes) prop.notes = notes;
+
+      const showingDate = clampString(item.showingDate, 32).trim();
+      if (showingDate) prop.showingDate = showingDate;
+
+      const showingTime = clampString(item.showingTime, 40).trim();
+      if (showingTime) prop.showingTime = showingTime;
+
+      const lastResearchedAt = clampString(item.lastResearchedAt, 64).trim();
+      if (lastResearchedAt) prop.lastResearchedAt = lastResearchedAt;
+
+      if (Array.isArray(item.comps)) {
+        const cleanComps: BuyerPropertyComp[] = item.comps
+          .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+          .slice(0, 12)
+          .map((c, cIdx): BuyerPropertyComp => {
+            const rawCompStatus = typeof c.status === 'string' ? c.status.trim() : 'Sold';
+            const compStatus: BuyerPropertyComp['status'] =
+              rawCompStatus === 'Active' || rawCompStatus === 'Pending' ? rawCompStatus : 'Sold';
+            const comp: BuyerPropertyComp = {
+              id: sanitizeId(typeof c.id === 'string' ? c.id : `comp-${idx}-${cIdx}`),
+              address: clampString(c.address, 220).trim() || 'Comparable Property',
+              status: compStatus,
+              price: Math.round(finiteNumberOrUndefined(c.price) ?? 0),
+            };
+            const dist = clampString(c.distanceMiles, 30).trim();
+            if (dist) comp.distanceMiles = dist;
+            const dt = clampString(c.soldOrListDate, 40).trim();
+            if (dt) comp.soldOrListDate = dt;
+            const cBeds = finiteNumberOrUndefined(c.beds);
+            if (cBeds !== undefined && cBeds >= 0) comp.beds = cBeds;
+            const cBaths = finiteNumberOrUndefined(c.baths);
+            if (cBaths !== undefined && cBaths >= 0) comp.baths = cBaths;
+            const cSqft = finiteNumberOrUndefined(c.sqft);
+            if (cSqft !== undefined && cSqft > 0) comp.sqft = Math.round(cSqft);
+            const cLot = clampString(c.lotSize, 60).trim();
+            if (cLot) comp.lotSize = cLot;
+            const cYear = finiteNumberOrUndefined(c.yearBuilt);
+            if (cYear !== undefined && cYear > 0) comp.yearBuilt = Math.round(cYear);
+            const cDom = finiteNumberOrUndefined(c.dom);
+            if (cDom !== undefined && cDom >= 0) comp.dom = Math.round(cDom);
+            const cNotes = clampString(c.notes, 400).trim();
+            if (cNotes) comp.notes = cNotes;
+            const cUrl = sanitizeSafeHttpUrl(c.url, 1000);
+            if (cUrl) comp.url = cUrl;
+            return comp;
+          })
+          .filter((c) => c.price > 0);
+
+        if (cleanComps.length > 0) prop.comps = cleanComps;
+      }
+
+      if (item.offerEstimate && typeof item.offerEstimate === 'object') {
+        const oe = item.offerEstimate as Record<string, unknown>;
+        const recOffer = finiteNumberOrUndefined(oe.recommendedOfferPrice);
+        if (recOffer !== undefined && recOffer > 0) {
+          const cleanOffer: BuyerOfferEstimate = {
+            recommendedOfferPrice: Math.round(recOffer),
+          };
+          const low = finiteNumberOrUndefined(oe.offerRangeLow);
+          if (low !== undefined && low > 0) cleanOffer.offerRangeLow = Math.round(low);
+          const high = finiteNumberOrUndefined(oe.offerRangeHigh);
+          if (high !== undefined && high > 0) cleanOffer.offerRangeHigh = Math.round(high);
+          const listP = finiteNumberOrUndefined(oe.listingPrice);
+          if (listP !== undefined && listP > 0) cleanOffer.listingPrice = Math.round(listP);
+          const diffAmt = finiteNumberOrUndefined(oe.differenceAmount);
+          if (diffAmt !== undefined) cleanOffer.differenceAmount = Math.round(diffAmt);
+          const diffPct = finiteNumberOrUndefined(oe.differencePercent);
+          if (diffPct !== undefined) cleanOffer.differencePercent = Number(diffPct.toFixed(1));
+          const cnt = finiteNumberOrUndefined(oe.recentSalesCount);
+          if (cnt !== undefined && cnt >= 0) cleanOffer.recentSalesCount = Math.round(cnt);
+          const ppsf = finiteNumberOrUndefined(oe.avgPricePerSqft3Mo);
+          if (ppsf !== undefined && ppsf > 0) cleanOffer.avgPricePerSqft3Mo = Math.round(ppsf);
+          const sum = clampString(oe.recentSalesSummary, 800).trim();
+          if (sum) cleanOffer.recentSalesSummary = sum;
+          const rat = clampString(oe.rationale, 1000).trim();
+          if (rat) cleanOffer.rationale = rat;
+          prop.offerEstimate = cleanOffer;
+        }
+      }
+
+      if (Array.isArray(item.researchSources)) {
+        const sources: BuyerPropertySource[] = item.researchSources
+          .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+          .slice(0, 10)
+          .map((s) => ({
+            title: clampString(s.title, 140).trim() || 'Listing Source',
+            url: sanitizeSafeHttpUrl(s.url, 1000) || '',
+          }))
+          .filter((s) => Boolean(s.url));
+        if (sources.length > 0) prop.researchSources = sources;
+      }
+
+      return prop;
+    });
+}
+
 function buildMutableClientFields(client: Client, userId: string): Record<string, unknown> {
   const safeId = sanitizeId(client.id);
   const firstName = clampString(client.firstName, 100).trim() || 'Client';
@@ -275,7 +467,7 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
     }
   }
   if (Array.isArray(client.sentProperties)) {
-    payload.sentProperties = stripUndefined(client.sentProperties.slice(0, 200));
+    payload.sentProperties = stripUndefined(sanitizeSentProperties(client.sentProperties));
   }
   if (client.underContractDetails && typeof client.underContractDetails === 'object') {
     payload.underContractDetails = stripUndefined(client.underContractDetails);
@@ -363,7 +555,7 @@ export function fromFirestoreClient(data: Record<string, unknown>): Client {
         ? sanitizeSellerProperty(data.sellerProperty)
         : undefined,
     sentProperties: Array.isArray(data.sentProperties)
-      ? (data.sentProperties as Client['sentProperties'])
+      ? sanitizeSentProperties(data.sentProperties)
       : undefined,
     underContractDetails:
       data.underContractDetails && typeof data.underContractDetails === 'object'

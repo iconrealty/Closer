@@ -679,6 +679,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       address: property.address.trim(),
       url: property.url?.trim(),
       price: property.price,
+      previousPrice: property.previousPrice,
       beds: property.beds,
       baths: property.baths,
       yearBuilt: property.yearBuilt,
@@ -690,6 +691,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       listingAgentPhone: property.listingAgentPhone?.trim(),
       dom: property.dom,
       notes: property.notes?.trim(),
+      comps: property.comps,
+      offerEstimate: property.offerEstimate,
+      researchSources: property.researchSources,
+      lastResearchedAt: property.lastResearchedAt,
       showingDate: property.showingDate,
       showingTime: property.showingTime,
       sentAt: sentAtIso,
@@ -720,12 +725,13 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
 
   const updateSentProperty = (clientId: string, updatedProperty: SentProperty) => {
     applyAndSyncClientUpdate(clientId, (c) => {
-      if (!c.sentProperties) return c;
+      const currentSent = c.sentProperties || [];
+      const exists = currentSent.some((p) => p.id === updatedProperty.id);
       return {
         ...c,
-        sentProperties: c.sentProperties.map((p) =>
-          p.id === updatedProperty.id ? updatedProperty : p
-        ),
+        sentProperties: exists
+          ? currentSent.map((p) => (p.id === updatedProperty.id ? updatedProperty : p))
+          : [updatedProperty, ...currentSent],
       };
     });
   };

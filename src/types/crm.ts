@@ -86,11 +86,47 @@ export type SentPropertyStatus =
   | 'sent'
   | 'rejected';
 
+export interface BuyerPropertyComp {
+  id: string;
+  address: string;
+  status: 'Sold' | 'Pending' | 'Active';
+  distanceMiles?: string;
+  soldOrListDate?: string;
+  price: number;
+  beds?: number;
+  baths?: number;
+  sqft?: number;
+  lotSize?: string;
+  yearBuilt?: number;
+  dom?: number;
+  notes?: string;
+  url?: string;
+}
+
+export interface BuyerOfferEstimate {
+  recommendedOfferPrice: number;
+  offerRangeLow?: number;
+  offerRangeHigh?: number;
+  listingPrice?: number;
+  differenceAmount?: number;
+  differencePercent?: number;
+  recentSalesCount?: number;
+  avgPricePerSqft3Mo?: number;
+  recentSalesSummary?: string;
+  rationale?: string;
+}
+
+export interface BuyerPropertySource {
+  title: string;
+  url: string;
+}
+
 export interface SentProperty {
   id: string;
   address: string;
   url?: string;
   price?: number;
+  previousPrice?: number;
   beds?: number;
   baths?: number;
   yearBuilt?: number;
@@ -102,6 +138,10 @@ export interface SentProperty {
   listingAgentPhone?: string;
   dom?: number;
   notes?: string;
+  comps?: BuyerPropertyComp[];
+  offerEstimate?: BuyerOfferEstimate;
+  researchSources?: BuyerPropertySource[];
+  lastResearchedAt?: string; // ISO string
   showingDate?: string;
   showingTime?: string;
   sentAt: string; // ISO string

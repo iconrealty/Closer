@@ -217,7 +217,7 @@
         },
         "sentProperties": {
           "type": "array",
-          "description": "Properties tracked/shown to the client (max 200)."
+          "description": "Properties tracked/shown to the client (max 200), including listing agent details, specs, price reduction prior price, important notes (units/HOA/solar), 1-mile comps, and 3-month offer estimate."
         },
         "underContractDetails": {
           "type": "object",
