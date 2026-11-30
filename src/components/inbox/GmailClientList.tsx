@@ -15,8 +15,16 @@ import {
   Layers,
   LayoutList,
   Columns,
+  Flame,
+  Thermometer,
+  Snowflake,
 } from 'lucide-react';
-import { formatPriceRange, formatCurrency, getRelativeDaysLabel } from '../../utils/formatters';
+import {
+  formatPriceRange,
+  formatCurrency,
+  getRelativeDaysLabel,
+  getClientHeatInfo,
+} from '../../utils/formatters';
 
 interface GmailClientListProps {
   selectedFolder: GmailFolderId;
@@ -47,7 +55,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
   } = useCrm();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [sortBy, setSortBy] = useState<'urgency' | 'name' | 'value' | 'date'>('urgency');
+  const [sortBy, setSortBy] = useState<'urgency' | 'heat' | 'name' | 'value' | 'date'>('urgency');
   const [hoveredClientId, setHoveredClientId] = useState<string | null>(null);
   const [snoozeMenuClientId, setSnoozeMenuClientId] = useState<string | null>(null);
 
@@ -163,6 +171,14 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
       if (sortBy === 'urgency') {
         if (a.priority === 'hot' && b.priority !== 'hot') return -1;
         if (b.priority === 'hot' && a.priority !== 'hot') return 1;
+        return a.nextFollowUpDate.localeCompare(b.nextFollowUpDate);
+      }
+      if (sortBy === 'heat') {
+        const heatA = getClientHeatInfo(a);
+        const heatB = getClientHeatInfo(b);
+        if (heatA.level === 'closed' && heatB.level !== 'closed') return 1;
+        if (heatB.level === 'closed' && heatA.level !== 'closed') return -1;
+        if (heatB.daysIdle !== heatA.daysIdle) return heatB.daysIdle - heatA.daysIdle;
         return a.nextFollowUpDate.localeCompare(b.nextFollowUpDate);
       }
       if (sortBy === 'name') {
@@ -287,6 +303,65 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
     pipeline_board: 'Pipeline Board',
   };
 
+  const renderHeatIndicator = (client: Client) => {
+    const heat = getClientHeatInfo(client);
+    if (heat.level === 'closed') return null;
+
+    const filledBars =
+      heat.level === 'hot' ? 3 : heat.level === 'warm' ? 2 : heat.level === 'cooling' ? 1 : 0;
+
+    const containerClass =
+      heat.level === 'cold'
+        ? 'text-rust-700 bg-rust-50 border border-rust-200 rounded-[5px] px-1.5 py-0.5 font-semibold'
+        : heat.level === 'cooling'
+        ? 'text-amber-800 bg-amber-50 border border-amber-200 rounded-[5px] px-1.5 py-0.5 font-semibold'
+        : heat.level === 'warm'
+        ? 'text-tan-700 bg-tan-100/80 border border-tan-200 rounded-[5px] px-1.5 py-0.5 font-medium'
+        : 'text-olive-700 px-1 py-0.5 font-medium';
+
+    const activeBarColor =
+      heat.level === 'hot'
+        ? 'bg-olive-600'
+        : heat.level === 'warm'
+        ? 'bg-amber-500'
+        : heat.level === 'cooling'
+        ? 'bg-amber-600'
+        : 'bg-rust-600';
+
+    const inactiveBarColor =
+      heat.level === 'cold' ? 'bg-rust-200' : 'bg-tan-200';
+
+    return (
+      <span
+        title={heat.tooltip}
+        className={`inline-flex items-center gap-1 text-[10px] tabular-nums whitespace-nowrap shrink-0 ${containerClass}`}
+      >
+        {heat.level === 'cold' ? (
+          <Snowflake className="w-3 h-3 text-rust-600 shrink-0" />
+        ) : heat.level === 'cooling' ? (
+          <Thermometer className="w-3 h-3 text-amber-700 shrink-0" />
+        ) : (
+          <Flame
+            className={`w-3 h-3 shrink-0 ${
+              heat.level === 'hot' ? 'text-olive-600' : 'text-amber-600'
+            }`}
+          />
+        )}
+        <span className="inline-flex items-end gap-[1.5px] h-2.5" aria-hidden="true">
+          {[1, 2, 3].map((bar) => (
+            <span
+              key={bar}
+              className={`w-[2.5px] rounded-[1px] ${
+                bar === 1 ? 'h-1' : bar === 2 ? 'h-1.5' : 'h-2.5'
+              } ${bar <= filledBars ? activeBarColor : inactiveBarColor}`}
+            />
+          ))}
+        </span>
+        <span>{heat.label}</span>
+      </span>
+    );
+  };
+
   const renderClientRow = (client: Client) => {
     const isSelected = selectedIds.has(client.id);
     const isHovered = hoveredClientId === client.id;
@@ -294,6 +369,13 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
     const displayName = formatClientDisplayName(client);
     const propertyCount = client.sentProperties?.length || 0;
     const status = getClientStatus(client);
+    const heat = getClientHeatInfo(client);
+    const heatAccentBorder =
+      heat.level === 'cold'
+        ? 'border-l-[3px] border-l-rust-600'
+        : heat.level === 'cooling'
+        ? 'border-l-[3px] border-l-amber-500'
+        : 'border-l-[3px] border-l-transparent';
     const isOverdue = status.isOverdue;
     const isDueToday = status.isToday;
     const sellerMarketLabel =
@@ -317,7 +399,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
             }
             onOpenClient(client);
           }}
-          className="md:hidden p-4 space-y-2.5 active:bg-tan-50 cursor-pointer select-none"
+          className={`md:hidden p-4 space-y-2.5 active:bg-tan-50 cursor-pointer select-none ${heatAccentBorder}`}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -349,6 +431,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
                   <span className="font-semibold text-olive-900 tabular-nums">
                     {sellerMarketLabel}
                   </span>
+                  {renderHeatIndicator(client)}
                   {propertyCount > 0 && (
                     <>
                       <span className="text-tan-300">·</span>
@@ -423,7 +506,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
             }
             onOpenClient(client);
           }}
-          className={`hidden md:flex group items-center gap-3 px-3 py-2 transition-colors cursor-pointer text-xs select-none relative ${
+          className={`hidden md:flex group items-center gap-3 px-3 py-2 transition-colors cursor-pointer text-xs select-none relative ${heatAccentBorder} ${
             isSelected
               ? 'bg-olive-50/80'
               : isHovered
@@ -468,11 +551,13 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
             </span>
           </div>
 
-          {/* Center: Stage / Status tag + Task Snippet */}
+          {/* Center: Stage / Heat Indicator + Task Snippet */}
           <div className="flex-1 min-w-0 flex items-center gap-2">
             <span className="text-[11px] text-tan-600 shrink-0 font-medium">
               {client.stage.replace('_', ' ')}
             </span>
+
+            {renderHeatIndicator(client)}
 
             {propertyCount > 0 && (
               <span
@@ -685,6 +770,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
             className="bg-transparent border-0 text-sm md:text-xs font-medium text-tan-600 focus:outline-none cursor-pointer min-h-[40px] md:min-h-0"
           >
             <option value="urgency">Sort: Urgency</option>
+            <option value="heat">Sort: Client Heat (Coldest)</option>
             <option value="date">Sort: Next Due</option>
             <option value="value">Sort: Budget</option>
             <option value="name">Sort: Name (A-Z)</option>

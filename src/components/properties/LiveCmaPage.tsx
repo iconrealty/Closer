@@ -41,7 +41,7 @@ export const LiveCmaPage: React.FC<LiveCmaPageProps> = ({
   isFullscreen = false,
   onToggleFullscreen,
 }) => {
-  const { updateClient } = useCrm();
+  const { saveSellerProperty } = useCrm();
 
   const sp: SellerPropertyInfo = client.sellerProperty || {
     address: '',
@@ -134,17 +134,23 @@ export const LiveCmaPage: React.FC<LiveCmaPageProps> = ({
     const nextMin = merged.competitivePrice || merged.marketPrice || client.targetPriceMin;
     const nextMax = merged.aspirationalPrice || merged.marketPrice || client.targetPriceMax;
 
-    const clientUpdates: Partial<Client> = { sellerProperty: merged };
+    const clientUpdates: Partial<Client> = {};
     if (client.type === 'seller' && (nextMin > 0 || nextMax > 0)) {
       clientUpdates.targetPriceMin = nextMin || nextMax;
       clientUpdates.targetPriceMax = Math.max(nextMin || 0, nextMax || 0);
     }
 
-    updateClient(client.id, clientUpdates);
-    if (toastText) {
-      setSavedToast(toastText);
-      setTimeout(() => setSavedToast(null), 2600);
-    }
+    void saveSellerProperty(client.id, merged, clientUpdates).then((res) => {
+      if (!res.ok) {
+        setSavedToast(res.error || 'Cloud sync error');
+        setTimeout(() => setSavedToast(null), 3200);
+        return;
+      }
+      if (toastText) {
+        setSavedToast(toastText);
+        setTimeout(() => setSavedToast(null), 2600);
+      }
+    });
   };
 
   // Live Comp Analytics (from included comps)

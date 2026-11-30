@@ -78,3 +78,88 @@ export const isoToDateInput = (dateStrOrIso: string): string => {
   if (isNaN(date.getTime())) return dateStrOrIso.split('T')[0];
   return date.toISOString().split('T')[0];
 };
+
+export type ClientHeatLevel = 'hot' | 'warm' | 'cooling' | 'cold' | 'closed';
+
+export interface ClientHeatInfo {
+  level: ClientHeatLevel;
+  daysIdle: number;
+  label: string;
+  tooltip: string;
+}
+
+export const getClientHeatInfo = (client: {
+  stage?: string;
+  lastContactedAt?: string;
+  createdAt?: string;
+  activity?: Array<{ timestamp?: string }>;
+}): ClientHeatInfo => {
+  let latestMs = 0;
+
+  const consider = (iso?: string) => {
+    if (!iso) return;
+    const ms = new Date(iso).getTime();
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+    }
+  };
+
+  consider(client.lastContactedAt);
+  consider(client.createdAt);
+  if (Array.isArray(client.activity)) {
+    for (const item of client.activity) {
+      consider(item?.timestamp);
+    }
+  }
+
+  const nowMs = Date.now();
+  const daysIdle =
+    latestMs > 0 ? Math.max(0, Math.floor((nowMs - latestMs) / (1000 * 60 * 60 * 24))) : 0;
+
+  if (client.stage === 'closed') {
+    return {
+      level: 'closed',
+      daysIdle,
+      label: 'Closed',
+      tooltip: `Last activity ${daysIdle === 0 ? 'today' : `${daysIdle}d ago`}`,
+    };
+  }
+
+  if (daysIdle >= 14) {
+    return {
+      level: 'cold',
+      daysIdle,
+      label: `Cold · ${daysIdle}d`,
+      tooltip: `No contact or activity for ${daysIdle} days — high-priority follow-up`,
+    };
+  }
+
+  if (daysIdle >= 7) {
+    return {
+      level: 'cooling',
+      daysIdle,
+      label: `Cooling · ${daysIdle}d`,
+      tooltip: `No contact or activity for ${daysIdle} days — follow up soon`,
+    };
+  }
+
+  if (daysIdle >= 3) {
+    return {
+      level: 'warm',
+      daysIdle,
+      label: `${daysIdle}d quiet`,
+      tooltip: `Last contact or activity ${daysIdle} days ago`,
+    };
+  }
+
+  return {
+    level: 'hot',
+    daysIdle,
+    label: daysIdle === 0 ? 'Active' : `${daysIdle}d ago`,
+    tooltip:
+      daysIdle === 0
+        ? 'Contacted or active today'
+        : `Last contact or activity ${daysIdle} day${daysIdle > 1 ? 's' : ''} ago`,
+  };
+};
+

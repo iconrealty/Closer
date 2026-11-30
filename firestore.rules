@@ -171,6 +171,55 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSellerPropertyDoc(data, clientId) {
+      return data.keys().hasAll([
+          'clientId', 'ownerId', 'address', 'city', 'propertyType',
+          'beds', 'baths', 'sqft', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clientId', 'ownerId', 'address', 'city', 'state', 'zipCode',
+          'propertyType', 'beds', 'baths', 'sqft', 'lotSize', 'yearBuilt',
+          'stories', 'garageSpaces', 'condition', 'upgradesAndFeatures',
+          'reasonForSelling', 'desiredTimeline', 'competitivePrice',
+          'marketPrice', 'aspirationalPrice', 'cmaSummary',
+          'cmaTalkingPoints', 'cmaComps', 'createdAt', 'updatedAt'
+        ]) &&
+        data.clientId is string && data.clientId == clientId && isValidId(data.clientId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.address is string && data.address.size() <= 240 &&
+        data.city is string && data.city.size() <= 120 &&
+        isValidOptionalString(data, 'state', 40) &&
+        isValidOptionalString(data, 'zipCode', 20) &&
+        data.propertyType is string && data.propertyType.size() <= 60 &&
+        (data.beds is int || data.beds is float) &&
+        (data.baths is int || data.baths is float) &&
+        (data.sqft is int || data.sqft is float) &&
+        isValidOptionalString(data, 'lotSize', 80) &&
+        isValidOptionalNumber(data, 'yearBuilt') &&
+        isValidOptionalString(data, 'stories', 60) &&
+        isValidOptionalString(data, 'garageSpaces', 40) &&
+        isValidOptionalString(data, 'condition', 80) &&
+        isValidOptionalString(data, 'upgradesAndFeatures', 3000) &&
+        isValidOptionalString(data, 'reasonForSelling', 1500) &&
+        isValidOptionalString(data, 'desiredTimeline', 120) &&
+        isValidOptionalNumber(data, 'competitivePrice') &&
+        isValidOptionalNumber(data, 'marketPrice') &&
+        isValidOptionalNumber(data, 'aspirationalPrice') &&
+        isValidOptionalString(data, 'cmaSummary', 6000) &&
+        (!('cmaTalkingPoints' in data) || (
+          data.cmaTalkingPoints is list &&
+          data.cmaTalkingPoints.size() <= 12 &&
+          (data.cmaTalkingPoints.size() == 0 || (data.cmaTalkingPoints[0] is string && data.cmaTalkingPoints[0].size() <= 400))
+        )) &&
+        (!('cmaComps' in data) || (
+          data.cmaComps is list &&
+          data.cmaComps.size() <= 25 &&
+          (data.cmaComps.size() == 0 || data.cmaComps[0] is map)
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. Users Collection (Private Agent Profiles)
     match /users/{userId} {
       allow get: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
@@ -194,7 +243,7 @@ service cloud.firestore {
 
     // 5. Clients Collection (Strictly Owner-Scoped)
     match /clients/{clientId} {
-      allow get: if isVerifiedUser() && isValidId(clientId) && existing().ownerId == request.auth.uid;
+      allow get: if isVerifiedUser() && isValidId(clientId) && (resource == null || existing().ownerId == request.auth.uid);
       allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
       allow create: if isVerifiedUser() &&
         isValidId(clientId) &&
@@ -232,6 +281,41 @@ service cloud.firestore {
           // Action: Manage sent properties or escrow milestones
           incoming().diff(existing()).affectedKeys().hasOnly([
             'sentProperties', 'underContractDetails', 'lastContactedAt', 'activity', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(clientId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. Seller Properties Collection (Strictly Owner-Scoped, Keyed by clientId)
+    match /sellerProperties/{clientId} {
+      allow get: if isVerifiedUser() && isValidId(clientId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(clientId) &&
+        isValidSellerPropertyDoc(incoming(), clientId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(clientId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidSellerPropertyDoc(incoming(), clientId) &&
+        incoming().clientId == existing().clientId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update full seller property profile and pricing strategy
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'address', 'city', 'state', 'zipCode', 'propertyType', 'beds', 'baths',
+            'sqft', 'lotSize', 'yearBuilt', 'stories', 'garageSpaces', 'condition',
+            'upgradesAndFeatures', 'reasonForSelling', 'desiredTimeline',
+            'competitivePrice', 'marketPrice', 'aspirationalPrice',
+            'cmaSummary', 'cmaTalkingPoints', 'cmaComps', 'updatedAt'
+          ]) ||
+          // Action: Update Live CMA pricing, summary, talking points, or comps
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'competitivePrice', 'marketPrice', 'aspirationalPrice',
+            'cmaSummary', 'cmaTalkingPoints', 'cmaComps', 'updatedAt'
           ])
         );
       allow delete: if isVerifiedUser() && isValidId(clientId) && existing().ownerId == request.auth.uid;

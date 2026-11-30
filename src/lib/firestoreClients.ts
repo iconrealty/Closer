@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -76,7 +77,7 @@ function finiteNumberOrUndefined(val: unknown): number | undefined {
   return typeof val === 'number' && Number.isFinite(val) ? val : undefined;
 }
 
-function sanitizeSellerProperty(raw: unknown): SellerPropertyInfo | undefined {
+export function sanitizeSellerProperty(raw: unknown): SellerPropertyInfo | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const src = raw as Record<string, unknown>;
   const out: SellerPropertyInfo = {
@@ -434,6 +435,99 @@ export function subscribeToUserClients(
   );
 }
 
+const SELLER_PROPERTY_OPTIONAL_KEYS = [
+  'state',
+  'zipCode',
+  'lotSize',
+  'yearBuilt',
+  'stories',
+  'garageSpaces',
+  'condition',
+  'upgradesAndFeatures',
+  'reasonForSelling',
+  'desiredTimeline',
+  'competitivePrice',
+  'marketPrice',
+  'aspirationalPrice',
+  'cmaSummary',
+  'cmaTalkingPoints',
+  'cmaComps',
+] as const;
+
+export function subscribeToUserSellerProperties(
+  userId: string,
+  onData: (sellerPropertiesByClientId: Record<string, SellerPropertyInfo>) => void
+): () => void {
+  if (!db) return () => {};
+
+  const q = query(collection(db, 'sellerProperties'), where('ownerId', '==', userId));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const map: Record<string, SellerPropertyInfo> = {};
+      snapshot.docs.forEach((docSnap) => {
+        const data = docSnap.data() as Record<string, unknown>;
+        const targetClientId =
+          typeof data.clientId === 'string' && data.clientId.trim()
+            ? data.clientId.trim()
+            : docSnap.id;
+        const sanitized = sanitizeSellerProperty(data);
+        if (sanitized) {
+          map[targetClientId] = sanitized;
+        }
+      });
+      onData(map);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'sellerProperties');
+    }
+  );
+}
+
+export async function saveSellerPropertyInFirestore(
+  clientId: string,
+  sellerProperty: SellerPropertyInfo,
+  userId: string
+): Promise<void> {
+  if (!db) return;
+  const safeId = sanitizeId(clientId);
+  const path = `sellerProperties/${safeId}`;
+  const cleanSeller = sanitizeSellerProperty(sellerProperty);
+  if (!cleanSeller) return;
+
+  const ref = doc(db, 'sellerProperties', safeId);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        clientId: safeId,
+        ownerId: userId,
+        ...stripUndefined(cleanSeller),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const existingData = snap.data() as Record<string, unknown>;
+    const updatePayload: Record<string, unknown> = {
+      ...stripUndefined(cleanSeller),
+      updatedAt: serverTimestamp(),
+    };
+
+    for (const key of SELLER_PROPERTY_OPTIONAL_KEYS) {
+      if (cleanSeller[key] === undefined && existingData && key in existingData) {
+        updatePayload[key] = deleteField();
+      }
+    }
+
+    await updateDoc(ref, updatePayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
 export async function createClientInFirestore(
   client: Client,
   userId: string
@@ -449,6 +543,9 @@ export async function createClientInFirestore(
 
   try {
     await setDoc(doc(db, 'clients', safeId), payload);
+    if (client.sellerProperty) {
+      await saveSellerPropertyInFirestore(safeId, client.sellerProperty, userId);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -461,13 +558,20 @@ export async function updateClientInFirestore(
   if (!db) return;
   const safeId = sanitizeId(client.id);
   const path = `clients/${safeId}`;
+  const ref = doc(db, 'clients', safeId);
   const fields = buildMutableClientFields({ ...client, id: safeId }, userId);
   // Exclude immutable identity keys on update
   delete fields.id;
   delete fields.ownerId;
 
   try {
-    await updateDoc(doc(db, 'clients', safeId), {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await createClientInFirestore({ ...client, id: safeId }, userId);
+      return;
+    }
+
+    await updateDoc(ref, {
       ...fields,
       updatedAt: serverTimestamp(),
     });
@@ -490,7 +594,16 @@ export async function deleteClientInFirestore(clientId: string): Promise<void> {
   const safeId = sanitizeId(clientId);
   const path = `clients/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'clients', safeId));
+    const clientRef = doc(db, 'clients', safeId);
+    const clientSnap = await getDoc(clientRef);
+    if (clientSnap.exists()) {
+      await deleteDoc(clientRef);
+    }
+    const spRef = doc(db, 'sellerProperties', safeId);
+    const spSnap = await getDoc(spRef);
+    if (spSnap.exists()) {
+      await deleteDoc(spRef);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -499,14 +612,28 @@ export async function deleteClientInFirestore(clientId: string): Promise<void> {
 export async function clearUserClientsInFirestore(clientIds: string[]): Promise<void> {
   if (!db || clientIds.length === 0) return;
   try {
-    for (let i = 0; i < clientIds.length; i += 450) {
+    for (let i = 0; i < clientIds.length; i += 200) {
       const batch = writeBatch(db);
-      const chunk = clientIds.slice(i, i + 450);
+      const chunk = clientIds.slice(i, i + 200);
+      let ops = 0;
       for (const id of chunk) {
         const safeId = sanitizeId(id);
-        batch.delete(doc(db, 'clients', safeId));
+        const clientRef = doc(db, 'clients', safeId);
+        const clientSnap = await getDoc(clientRef);
+        if (clientSnap.exists()) {
+          batch.delete(clientRef);
+          ops += 1;
+        }
+        const spRef = doc(db, 'sellerProperties', safeId);
+        const spSnap = await getDoc(spRef);
+        if (spSnap.exists()) {
+          batch.delete(spRef);
+          ops += 1;
+        }
       }
-      await batch.commit();
+      if (ops > 0) {
+        await batch.commit();
+      }
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'clients');
@@ -519,17 +646,32 @@ export async function batchImportClientsInFirestore(
 ): Promise<void> {
   if (!db || clientsToImport.length === 0) return;
   try {
-    for (let i = 0; i < clientsToImport.length; i += 450) {
+    for (let i = 0; i < clientsToImport.length; i += 200) {
       const batch = writeBatch(db);
-      const chunk = clientsToImport.slice(i, i + 450);
+      const chunk = clientsToImport.slice(i, i + 200);
       for (const client of chunk) {
-        const safeId = sanitizeId(client.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+        const safeId = sanitizeId(
+          client.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        );
         const payload = {
           ...buildMutableClientFields({ ...client, id: safeId }, userId),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
         batch.set(doc(db, 'clients', safeId), payload);
+
+        if (client.sellerProperty) {
+          const cleanSeller = sanitizeSellerProperty(client.sellerProperty);
+          if (cleanSeller) {
+            batch.set(doc(db, 'sellerProperties', safeId), {
+              clientId: safeId,
+              ownerId: userId,
+              ...stripUndefined(cleanSeller),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
       }
       await batch.commit();
     }

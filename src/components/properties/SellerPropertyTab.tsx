@@ -69,7 +69,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   onOpenLiveCma,
 }) => {
   const {
-    updateClient,
+    saveSellerProperty,
     setHasUnsavedCriteria,
     unsavedCriteriaWarningTick,
     triggerUnsavedCriteriaWarning,
@@ -137,9 +137,13 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   );
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
   const [unsavedWarningMsg, setUnsavedWarningMsg] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [showPromptPreview, setShowPromptPreview] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetDraftFromClient = () => {
     const next = getInitialProperty();
@@ -165,11 +169,26 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     setHasUnsavedChanges(false);
     setHasUnsavedCriteria(false);
     setUnsavedWarningMsg(null);
+    setSaveErrorMsg(null);
   };
 
   useEffect(() => {
     resetDraftFromClient();
+    setJustSaved(false);
   }, [client.id]);
+
+  const serializedSellerProperty = JSON.stringify(client.sellerProperty ?? null);
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      resetDraftFromClient();
+    }
+  }, [serializedSellerProperty]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -199,6 +218,8 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   const markDirty = () => {
     setHasUnsavedChanges(true);
     setHasUnsavedCriteria(true);
+    setJustSaved(false);
+    setSaveErrorMsg(null);
   };
 
   const handleCommaNumericChange = (
@@ -238,7 +259,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       baths: baths || 2,
       sqft: parsedSqft > 0 ? parsedSqft : 1800,
       lotSize: lotSize.trim() || undefined,
-      yearBuilt: parsedYear >= 1800 && parsedYear <= 2100 ? parsedYear : undefined,
+      yearBuilt: parsedYear >= 1600 && parsedYear <= 2100 ? parsedYear : undefined,
       stories: stories || undefined,
       garageSpaces: garageSpaces.trim() || undefined,
       condition: condition || undefined,
@@ -255,33 +276,54 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     return payload;
   };
 
-  const handleSaveProperty = () => {
+  const handleSaveProperty = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveErrorMsg(null);
+
     const sellerProperty = buildPropertyPayload();
     const minBudget = sellerProperty.competitivePrice || sellerProperty.marketPrice || client.targetPriceMin;
     const maxBudget = sellerProperty.aspirationalPrice || sellerProperty.marketPrice || client.targetPriceMax;
 
-    const updates: Partial<Client> = {
-      sellerProperty,
+    const clientUpdates: Partial<Client> = {
       criteriaNotes: sellerProperty.reasonForSelling ?? client.criteriaNotes,
     };
 
     // Keep list-view city/price summary informative for pure sellers
     if (client.type === 'seller') {
       if (sellerProperty.city) {
-        updates.primaryLocation = sellerProperty.city;
-        updates.locations = [sellerProperty.city];
+        clientUpdates.primaryLocation = sellerProperty.city;
+        clientUpdates.locations = [sellerProperty.city];
       }
       if (minBudget > 0 || maxBudget > 0) {
-        updates.targetPriceMin = minBudget || maxBudget;
-        updates.targetPriceMax = Math.max(minBudget || 0, maxBudget || 0);
+        clientUpdates.targetPriceMin = minBudget || maxBudget;
+        clientUpdates.targetPriceMax = Math.max(minBudget || 0, maxBudget || 0);
       }
     }
 
-    updateClient(client.id, updates);
+    try {
+      const result = await saveSellerProperty(client.id, sellerProperty, clientUpdates);
+      if (!result.ok) {
+        setHasUnsavedChanges(true);
+        setHasUnsavedCriteria(true);
+        setJustSaved(false);
+        setSaveErrorMsg(
+          result.error || 'Could not sync property information to the cloud. Please try again.'
+        );
+        topBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
 
-    setHasUnsavedChanges(false);
-    setHasUnsavedCriteria(false);
-    setUnsavedWarningMsg(null);
+      setHasUnsavedChanges(false);
+      setHasUnsavedCriteria(false);
+      setUnsavedWarningMsg(null);
+      setSaveErrorMsg(null);
+      setJustSaved(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setJustSaved(false), 2400);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleBlockedSearch = () => {
@@ -343,14 +385,23 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
             <button
               type="button"
               onClick={handleSaveProperty}
-              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer ${
+              disabled={isSaving}
+              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                 hasUnsavedChanges
                   ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
+                  : justSaved
+                  ? 'bg-olive-700 text-cream border border-olive-800'
                   : 'bg-tan-100 hover:bg-tan-200 text-olive-900 border border-tan-300'
               }`}
             >
-              <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              <span>Save Property Info</span>
+              {justSaved ? (
+                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              ) : (
+                <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              )}
+              <span>
+                {isSaving ? 'Saving...' : justSaved ? 'Saved!' : 'Save Property Info'}
+              </span>
             </button>
 
             {hasUnsavedChanges ? (
@@ -456,6 +507,20 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               onClick={() => setUnsavedWarningMsg(null)}
               className="text-rust-600 hover:text-rust-900 cursor-pointer px-1"
               aria-label="Dismiss warning"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {saveErrorMsg && (
+          <div className="bg-red-50 border border-red-200 text-red-800 px-3.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium">
+            <span>{saveErrorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setSaveErrorMsg(null)}
+              className="text-red-600 hover:text-red-900 cursor-pointer px-1"
+              aria-label="Dismiss error"
             >
               ✕
             </button>
@@ -949,6 +1014,54 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* BOTTOM SAVE ACTION BAR */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-cream border border-[#E8E3D8] rounded-[9px] p-3.5 sm:p-4">
+        {hasUnsavedChanges ? (
+          <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>UNSAVED</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
+            <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0" />
+            <span>SAVED</span>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          {hasUnsavedChanges && (
+            <button
+              type="button"
+              onClick={resetDraftFromClient}
+              className="min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-medium text-tan-700 hover:text-olive-900 underline underline-offset-4 cursor-pointer text-center"
+            >
+              Discard
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSaveProperty}
+            disabled={isSaving}
+            className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+              hasUnsavedChanges
+                ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
+                : justSaved
+                ? 'bg-olive-700 text-cream border border-olive-800'
+                : 'bg-olive-700 hover:bg-olive-800 text-cream'
+            }`}
+          >
+            {justSaved ? (
+              <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            ) : (
+              <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            )}
+            <span>
+              {isSaving ? 'Saving...' : justSaved ? 'Saved!' : 'Save Property Info'}
+            </span>
+          </button>
         </div>
       </div>
 

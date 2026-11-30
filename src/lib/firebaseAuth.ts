@@ -58,6 +58,7 @@ const resolvedConfig: FirebaseWebConfig = {
 };
 
 const hasValidConfig = Boolean(resolvedConfig.apiKey && resolvedConfig.projectId);
+export const activeDatabaseId = resolvedConfig.firestoreDatabaseId || 'default';
 
 let app: FirebaseApp | null = null;
 export let auth: Auth | null = null;

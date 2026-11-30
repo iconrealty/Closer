@@ -7,22 +7,26 @@ import {
   ActivityType,
   DealMilestone,
   formatClientDisplayName,
+  SellerPropertyInfo,
   SentProperty,
   SentPropertyStatus,
   normalizeLeadSource,
 } from '../types/crm';
-import { auth, db } from '../lib/firebaseAuth';
+import { activeDatabaseId, auth, db } from '../lib/firebaseAuth';
 import {
   batchImportClientsInFirestore,
   clearUserClientsInFirestore,
   createClientInFirestore,
   deleteClientInFirestore,
+  saveSellerPropertyInFirestore,
   subscribeToUserClients,
+  subscribeToUserSellerProperties,
   updateClientInFirestore,
 } from '../lib/firestoreClients';
 
 const getStorageKey = (userId: string) => `closer_crm_clients_v1_${userId}`;
-const getMigratedKey = (userId: string) => `closer_crm_migrated_v1_${userId}`;
+const getMigratedKey = (userId: string) =>
+  `closer_crm_migrated_v2_${activeDatabaseId}_${userId}`;
 
 interface CrmContextType {
   clients: Client[];
@@ -51,6 +55,11 @@ interface CrmContextType {
   updateClient: (
     id: string,
     updates: Partial<Client>
+  ) => Promise<{ ok: boolean; error?: string }>;
+  saveSellerProperty: (
+    id: string,
+    sellerProperty: SellerPropertyInfo,
+    clientUpdates?: Partial<Client>
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteClient: (id: string) => void;
   updateStage: (id: string, newStage: ClientStage) => void;
@@ -175,6 +184,8 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     () => Boolean(db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified)
   );
   const hasMigratedLocalRef = useRef<boolean>(false);
+  const remoteClientsRef = useRef<Client[]>([]);
+  const remoteSellerPropsRef = useRef<Record<string, SellerPropertyInfo>>({});
 
   const triggerUnsavedCriteriaWarning = () => {
     setUnsavedCriteriaWarningTick((prev) => prev + 1);
@@ -204,11 +215,21 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     return unsubAuth;
   }, [userId]);
 
-  // Real-time Firestore listener (cross-device sync)
+  // Real-time Firestore listeners (clients + sellerProperties cross-device sync)
   useEffect(() => {
     if (!isCloudReady || !db) return;
 
-    const unsubSnapshot = subscribeToUserClients(userId, (remoteClients) => {
+    const mergeSellerProps = (
+      baseList: Client[],
+      sellerMap: Record<string, SellerPropertyInfo>
+    ): Client[] =>
+      baseList.map((client) =>
+        sellerMap[client.id]
+          ? { ...client, sellerProperty: sellerMap[client.id] }
+          : client
+      );
+
+    const unsubClients = subscribeToUserClients(userId, (remoteClients) => {
       if (remoteClients.length === 0 && !hasMigratedLocalRef.current) {
         hasMigratedLocalRef.current = true;
         let alreadyMigrated = false;
@@ -238,11 +259,31 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         }
       }
 
-      clientsRef.current = remoteClients;
-      setClients(remoteClients);
+      remoteClientsRef.current = remoteClients;
+      const merged = mergeSellerProps(remoteClients, remoteSellerPropsRef.current);
+      clientsRef.current = merged;
+      setClients(merged);
     });
 
-    return unsubSnapshot;
+    const unsubSellerProperties = subscribeToUserSellerProperties(
+      userId,
+      (sellerMap) => {
+        remoteSellerPropsRef.current = sellerMap;
+        const baseList =
+          remoteClientsRef.current.length > 0
+            ? remoteClientsRef.current
+            : clientsRef.current;
+        if (baseList.length === 0) return;
+        const merged = mergeSellerProps(baseList, sellerMap);
+        clientsRef.current = merged;
+        setClients(merged);
+      }
+    );
+
+    return () => {
+      unsubClients();
+      unsubSellerProperties();
+    };
   }, [isCloudReady, userId, storageKey, migratedKey]);
 
   // Keep localStorage cache synchronized
@@ -283,21 +324,30 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       console.error('Failed to write to localStorage');
     }
 
-    if (isCloudReady) {
+    const canSyncCloud = Boolean(
+      db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
+    );
+    if (!canSyncCloud) {
+      return {
+        ok: false,
+        error:
+          'Cloud sync is not connected for this session. Please sign out and sign back in to save to the cloud.',
+      };
+    }
+
+    try {
+      await updateClientInFirestore(updatedClient, userId);
+    } catch (err) {
+      console.error('Firestore update failed:', err);
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      let cleanMsg = rawMsg;
       try {
-        await updateClientInFirestore(updatedClient, userId);
-      } catch (err) {
-        console.error('Firestore update failed:', err);
-        const rawMsg = err instanceof Error ? err.message : String(err);
-        let cleanMsg = rawMsg;
-        try {
-          const parsed = JSON.parse(rawMsg) as { error?: string };
-          if (parsed?.error) cleanMsg = parsed.error;
-        } catch {
-          // keep rawMsg
-        }
-        return { ok: false, error: cleanMsg };
+        const parsed = JSON.parse(rawMsg) as { error?: string };
+        if (parsed?.error) cleanMsg = parsed.error;
+      } catch {
+        // keep rawMsg
       }
+      return { ok: false, error: cleanMsg };
     }
 
     return { ok: true };
@@ -339,7 +389,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       console.error('Failed to write to localStorage');
     }
 
-    if (isCloudReady) {
+    const canSyncCloud = Boolean(
+      db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
+    );
+    if (canSyncCloud) {
       void createClientInFirestore(newClient, userId).catch((err) => {
         console.error('Firestore create failed:', err);
       });
@@ -358,6 +411,70 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     });
   };
 
+  const saveSellerProperty = async (
+    id: string,
+    sellerProperty: SellerPropertyInfo,
+    clientUpdates?: Partial<Client>
+  ): Promise<{ ok: boolean; error?: string }> => {
+    let updatedClient: Client | null = null;
+    const nextClients = clientsRef.current.map((c) => {
+      if (c.id === id) {
+        const merged = {
+          ...c,
+          ...(clientUpdates || {}),
+          sellerProperty,
+        };
+        updatedClient = { ...merged, name: formatClientDisplayName(merged) };
+        return updatedClient;
+      }
+      return c;
+    });
+
+    if (!updatedClient) {
+      return { ok: false, error: 'Client record not found.' };
+    }
+
+    remoteSellerPropsRef.current = {
+      ...remoteSellerPropsRef.current,
+      [id]: sellerProperty,
+    };
+    clientsRef.current = nextClients;
+    setClients(nextClients);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextClients));
+    } catch {
+      console.error('Failed to write to localStorage');
+    }
+
+    const canSyncCloud = Boolean(
+      db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
+    );
+    if (!canSyncCloud) {
+      return {
+        ok: false,
+        error:
+          'Cloud sync is not connected for this session. Please sign out and sign back in to save to the cloud.',
+      };
+    }
+
+    try {
+      await saveSellerPropertyInFirestore(id, sellerProperty, userId);
+      await updateClientInFirestore(updatedClient, userId);
+      return { ok: true };
+    } catch (err) {
+      console.error('Firestore seller property save failed:', err);
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      let cleanMsg = rawMsg;
+      try {
+        const parsed = JSON.parse(rawMsg) as { error?: string };
+        if (parsed?.error) cleanMsg = parsed.error;
+      } catch {
+        // keep rawMsg
+      }
+      return { ok: false, error: cleanMsg };
+    }
+  };
+
   const deleteClient = (id: string) => {
     const nextClients = clientsRef.current.filter((c) => c.id !== id);
     clientsRef.current = nextClients;
@@ -367,7 +484,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       setSelectedClientId(null);
     }
 
-    if (isCloudReady) {
+    const canSyncCloud = Boolean(
+      db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
+    );
+    if (canSyncCloud) {
       void deleteClientInFirestore(id).catch((err) => {
         console.error('Firestore delete failed:', err);
       });
@@ -666,7 +786,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     setHasUnsavedCriteria(false);
     setSelectedClientId(null);
 
-    if (isCloudReady && idsToDelete.length > 0) {
+    const canSyncCloud = Boolean(
+      db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
+    );
+    if (canSyncCloud && idsToDelete.length > 0) {
       void clearUserClientsInFirestore(idsToDelete).catch((err) => {
         console.error('Firestore clear failed:', err);
       });
@@ -780,7 +903,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         localStorage.setItem(storageKey, JSON.stringify(validated));
         localStorage.setItem(migratedKey, '1');
 
-        if (isCloudReady) {
+        const canSyncCloud = Boolean(
+          db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
+        );
+        if (canSyncCloud) {
           void batchImportClientsInFirestore(validated, userId).catch((err) => {
             console.error('Firestore import failed:', err);
           });
@@ -850,6 +976,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         setBrandColor,
         addClient,
         updateClient,
+        saveSellerProperty,
         deleteClient,
         updateStage,
         logActivity,

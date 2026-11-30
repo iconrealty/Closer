@@ -275,6 +275,150 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SellerProperty": {
+      "title": "SellerProperty",
+      "description": "Dedicated seller subject property details, condition, and CMA pricing strategy keyed by clientId and owned by an authenticated agent.",
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "description": "Associated client document ID matching this document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the agent who owns this seller property.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "address": {
+          "type": "string",
+          "description": "Subject property street address.",
+          "maxLength": 240
+        },
+        "city": {
+          "type": "string",
+          "description": "Subject property city.",
+          "maxLength": 120
+        },
+        "state": {
+          "type": "string",
+          "description": "Subject property state code.",
+          "maxLength": 40
+        },
+        "zipCode": {
+          "type": "string",
+          "description": "Subject property postal code.",
+          "maxLength": 20
+        },
+        "propertyType": {
+          "type": "string",
+          "description": "Property type (e.g. Single Family, Townhouse).",
+          "maxLength": 60
+        },
+        "beds": {
+          "type": "number",
+          "description": "Number of bedrooms."
+        },
+        "baths": {
+          "type": "number",
+          "description": "Number of bathrooms."
+        },
+        "sqft": {
+          "type": "number",
+          "description": "Living area square footage."
+        },
+        "lotSize": {
+          "type": "string",
+          "description": "Lot size text description.",
+          "maxLength": 80
+        },
+        "yearBuilt": {
+          "type": "number",
+          "description": "Year the property was built."
+        },
+        "stories": {
+          "type": "string",
+          "description": "Number of stories.",
+          "maxLength": 60
+        },
+        "garageSpaces": {
+          "type": "string",
+          "description": "Garage or parking spaces description.",
+          "maxLength": 40
+        },
+        "condition": {
+          "type": "string",
+          "description": "Overall property condition.",
+          "maxLength": 80
+        },
+        "upgradesAndFeatures": {
+          "type": "string",
+          "description": "Upgrades, features, and disclosures notes.",
+          "maxLength": 3000
+        },
+        "reasonForSelling": {
+          "type": "string",
+          "description": "Seller motivation and reason for selling.",
+          "maxLength": 1500
+        },
+        "desiredTimeline": {
+          "type": "string",
+          "description": "Target listing or move timeline.",
+          "maxLength": 120
+        },
+        "competitivePrice": {
+          "type": "number",
+          "description": "CMA Tier 1 competitive quick-sale price."
+        },
+        "marketPrice": {
+          "type": "number",
+          "description": "CMA Tier 2 fair market price."
+        },
+        "aspirationalPrice": {
+          "type": "number",
+          "description": "CMA Tier 3 aspirational price."
+        },
+        "cmaSummary": {
+          "type": "string",
+          "description": "Live CMA presentation narrative summary.",
+          "maxLength": 6000
+        },
+        "cmaTalkingPoints": {
+          "type": "array",
+          "description": "Key CMA talking points for listing presentation (max 12)."
+        },
+        "cmaComps": {
+          "type": "array",
+          "description": "Comparable properties for CMA analysis (max 25)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when seller property record was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest seller property update."
+        }
+      },
+      "required": [
+        "clientId",
+        "ownerId",
+        "address",
+        "city",
+        "propertyType",
+        "beds",
+        "baths",
+        "sqft",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -285,6 +429,10 @@
     "/clients/{clientId}": {
       "schema": { "$ref": "#/entities/Client" },
       "description": "Agent-owned client records synced across devices."
+    },
+    "/sellerProperties/{clientId}": {
+      "schema": { "$ref": "#/entities/SellerProperty" },
+      "description": "Agent-owned seller subject property and CMA records keyed by clientId."
     }
   }
 }
