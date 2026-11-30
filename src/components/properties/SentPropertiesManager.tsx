@@ -353,7 +353,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
             Properties to Show ({sentList.length})
           </h2>
           <p className="text-sm sm:text-xs text-tan-500 mt-0.5">
-            Log properties sent to {client.firstName || client.name}, search in ChatGPT, share links &amp; addresses, and open listings.
+            Log properties sent to {client.firstName || client.name}, open a ChatGPT Report, share links &amp; addresses, and open listings.
           </p>
         </div>
 
@@ -413,7 +413,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-olive-700 hover:bg-olive-800 text-cream rounded-lg text-xs font-semibold transition-colors"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Search in ChatGPT</span>
+              <span>ChatGPT Report</span>
               <ExternalLink className="w-3 h-3 opacity-85" />
             </a>
           </div>
@@ -746,7 +746,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                       className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 bg-olive-700 hover:bg-olive-800 text-cream font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs transition-colors"
                     >
                       <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                      <span>Search in ChatGPT</span>
+                      <span>ChatGPT Report</span>
                       <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85" />
                     </a>
 

@@ -210,7 +210,7 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
                         className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 bg-olive-700 hover:bg-olive-800 text-cream font-medium rounded-lg sm:rounded-md text-sm sm:text-[11px] transition-colors"
                       >
                         <Search className="w-4 h-4 sm:w-3 sm:h-3" />
-                        <span>Search in ChatGPT</span>
+                        <span>ChatGPT Report</span>
                         <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85" />
                       </a>
 
