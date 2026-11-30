@@ -38,6 +38,7 @@ const AVAILABLE_PROPERTY_TYPES = [
   { id: 'Townhouse', label: 'Townhouse' },
   { id: 'Condo', label: 'Condo' },
   { id: 'Multi-Family', label: 'Multi-Family' },
+  { id: 'Mobile Home', label: 'Mobile Home' },
   { id: 'Land / Lot', label: 'Land / Lot' },
 ];
 
@@ -567,7 +568,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {AVAILABLE_PROPERTY_TYPES.map((type) => {
             const isSelected = selectedPropTypes.includes(type.id);
             return (

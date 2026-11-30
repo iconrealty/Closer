@@ -450,6 +450,7 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
                     <option value="Townhouse">Townhouse</option>
                     <option value="Condo">Condo</option>
                     <option value="Multi-Family">Multi-Family</option>
+                    <option value="Mobile Home">Mobile Home</option>
                     <option value="Land / Lot">Land / Lot</option>
                   </select>
                 </div>

@@ -26,6 +26,7 @@ const PROPERTY_TYPES = [
   'Townhouse',
   'Condo',
   'Multi-Family',
+  'Mobile Home',
   'Land / Lot',
 ];
 
@@ -700,7 +701,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           <span className="text-sm sm:text-xs font-medium text-olive-900 block">
             Property Type
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {PROPERTY_TYPES.map((typeOption) => {
               const isSelected = propertyType === typeOption;
               return (

@@ -123,6 +123,9 @@ export const buildZillowSearchUrl = (criteria: PropertySearchCriteria): string =
     if (types.some((t) => t.includes('multi'))) {
       filterState.mf = { value: true };
     }
+    if (types.some((t) => t.includes('mobile') || t.includes('manufactured'))) {
+      filterState.manu = { value: true };
+    }
     if (types.some((t) => t.includes('land') || t.includes('lot'))) {
       filterState.land = { value: true };
     }
@@ -210,6 +213,9 @@ export const buildRedfinSearchUrl = (criteria: PropertySearchCriteria): string =
     }
     if (lowerTypes.some((t) => t.includes('multi'))) {
       redfinTypes.push('multifamily');
+    }
+    if (lowerTypes.some((t) => t.includes('mobile') || t.includes('manufactured'))) {
+      redfinTypes.push('mobile');
     }
     if (lowerTypes.some((t) => t.includes('land') || t.includes('lot'))) {
       redfinTypes.push('land');
