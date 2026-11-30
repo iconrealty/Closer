@@ -142,7 +142,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     initial.marketPrice || initial.competitivePrice || initial.aspirationalPrice || 0;
   const [simPriceInput, setSimPriceInput] = useState<string>(formatWithCommas(defaultSimPrice));
   const [mortgagePayoffInput, setMortgagePayoffInput] = useState<string>('');
-  const [sellingCostPct, setSellingCostPct] = useState<number>(6);
+  const [sellingCostPctInput, setSellingCostPctInput] = useState<string>('6');
   const [escrowFeesInput, setEscrowFeesInput] = useState<string>('');
   const [taxesFeesInput, setTaxesFeesInput] = useState<string>('');
   const [creditsRepairsInput, setCreditsRepairsInput] = useState<string>('');
@@ -202,7 +202,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   useEffect(() => {
     resetDraftFromClient();
     setMortgagePayoffInput('');
-    setSellingCostPct(6);
+    setSellingCostPctInput('6');
     setEscrowFeesInput('');
     setTaxesFeesInput('');
     setCreditsRepairsInput('');
@@ -381,6 +381,11 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
   const escrowFeesVal = parseFormattedDigits(escrowFeesInput);
   const taxesFeesVal = parseFormattedDigits(taxesFeesInput);
   const creditsRepairsVal = parseFormattedDigits(creditsRepairsInput);
+  const parsedSellingPct = parseFloat(sellingCostPctInput);
+  const sellingCostPct =
+    Number.isFinite(parsedSellingPct) && parsedSellingPct >= 0
+      ? Math.min(100, parsedSellingPct)
+      : 0;
   const sellingCostsDollars = Math.round(simPriceVal * (sellingCostPct / 100));
   const estimatedNetProceeds = Math.max(
     0,
@@ -1187,13 +1192,21 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               </label>
               <div className="flex items-center gap-2">
                 <input
-                  type="number"
-                  step="0.25"
-                  min="0"
-                  max="15"
-                  value={sellingCostPct}
-                  onChange={(e) => setSellingCostPct(Number(e.target.value) || 0)}
-                  className="w-24 min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg px-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums focus:outline-none focus:border-olive-700"
+                  type="text"
+                  inputMode="decimal"
+                  value={sellingCostPctInput}
+                  placeholder="6"
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/[^0-9.]/g, '');
+                    const firstDot = cleaned.indexOf('.');
+                    const normalized =
+                      firstDot === -1
+                        ? cleaned
+                        : cleaned.slice(0, firstDot + 1) +
+                          cleaned.slice(firstDot + 1).replace(/\./g, '');
+                    setSellingCostPctInput(normalized.slice(0, 5));
+                  }}
+                  className="w-24 min-h-[42px] sm:min-h-0 bg-tan-50 border border-tan-300 rounded-lg px-3 py-2 text-base sm:text-xs font-semibold text-olive-900 tabular-nums placeholder:text-tan-400 focus:outline-none focus:border-olive-700"
                 />
                 <span className="text-tan-600 tabular-nums">
                   ({formatCurrency(sellingCostsDollars)})

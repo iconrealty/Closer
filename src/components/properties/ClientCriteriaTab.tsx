@@ -100,7 +100,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
   const [bedsMin, setBedsMin] = useState<number>(client.bedsMin || 3);
   const [bathsMin, setBathsMin] = useState<number>(client.bathsMin || 2);
   // Default minimum sqft is 500 per user requirement
-  const [minSqft, setMinSqft] = useState<number>(client.minSqft || 500);
+  const [minSqftInput, setMinSqftInput] = useState<string>(
+    String(client.minSqft && client.minSqft > 0 ? client.minSqft : 500)
+  );
   const [stories, setStories] = useState<string>(client.stories || 'Any');
   const [reasonForMove, setReasonForMove] = useState<string>(client.criteriaNotes || '');
 
@@ -128,7 +130,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
     setBedsMin(client.bedsMin || 3);
     setBathsMin(client.bathsMin || 2);
     // Default to 500 sqft if undefined or 0
-    setMinSqft(client.minSqft && client.minSqft > 0 ? client.minSqft : 500);
+    setMinSqftInput(String(client.minSqft && client.minSqft > 0 ? client.minSqft : 500));
     setStories(client.stories || 'Any');
     setReasonForMove(client.criteriaNotes || '');
     setHasUnsavedChanges(false);
@@ -185,6 +187,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
     if (safeMin !== minPrice) setMinPrice(safeMin);
     if (safeMax !== maxPrice) setMaxPrice(safeMax);
 
+    const parsedMinSqft = Number(minSqftInput.replace(/\D/g, ''));
+    const safeMinSqft = parsedMinSqft > 0 ? parsedMinSqft : 500;
+    if (String(safeMinSqft) !== minSqftInput) setMinSqftInput(String(safeMinSqft));
+
     updateClient(client.id, {
       targetPriceMin: safeMin,
       targetPriceMax: safeMax,
@@ -193,7 +199,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       propertyTypes: selectedPropTypes.length > 0 ? selectedPropTypes : ['Single Family'],
       bedsMin,
       bathsMin,
-      minSqft: minSqft || 500,
+      minSqft: safeMinSqft,
       stories,
       criteriaNotes: reasonForMove.trim(),
     });
@@ -260,6 +266,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
   const buildCriteriaPayload = (targetCity?: string) => {
     const cleanLocs = cleanClientLocations(locations);
     const searchCity = targetCity || primaryLoc || cleanLocs[0] || 'Irvine';
+    const parsedMinSqft = Number(minSqftInput.replace(/\D/g, ''));
     return {
       primaryLocation: searchCity,
       locations: cleanLocs,
@@ -268,7 +275,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       propertyTypes: selectedPropTypes,
       bedsMin,
       bathsMin,
-      minSqft: minSqft || 500,
+      minSqft: parsedMinSqft > 0 ? parsedMinSqft : 500,
       stories,
     };
   };
@@ -349,7 +356,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
               >
                 <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
-                <span>Search Zillow in {primaryLoc}</span>
+                <span>Search Zillow</span>
               </button>
             ) : (
               <a
@@ -359,7 +366,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-amber-700 hover:bg-amber-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer group"
               >
                 <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span>Search Zillow in {primaryLoc}</span>
+                <span>Search Zillow</span>
                 <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85 group-hover:opacity-100" />
               </a>
             )}
@@ -373,7 +380,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
               >
                 <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
-                <span>Search {primaryLoc} in ChatGPT</span>
+                <span>Search ChatGPT</span>
               </button>
             ) : (
               <a
@@ -383,7 +390,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer group"
               >
                 <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span>Search {primaryLoc} in ChatGPT</span>
+                <span>Search ChatGPT</span>
                 <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85 group-hover:opacity-100" />
               </a>
             )}
@@ -837,15 +844,15 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
             </label>
             <div className="relative">
               <input
-                type="number"
-                step="50"
-                min="0"
-                value={minSqft}
+                type="text"
+                inputMode="numeric"
+                value={minSqftInput}
+                placeholder="500"
                 onChange={(e) => {
                   markDirty();
-                  setMinSqft(Number(e.target.value));
+                  setMinSqftInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                 }}
-                className="w-full min-h-[44px] sm:min-h-0 bg-cream border border-tan-300 rounded-xl sm:rounded-lg px-3.5 py-2.5 sm:px-3 sm:py-2 pr-12 text-base sm:text-xs font-medium tabular-nums text-olive-900 focus:outline-none focus:border-olive-700"
+                className="w-full min-h-[44px] sm:min-h-0 bg-cream border border-tan-300 rounded-xl sm:rounded-lg px-3.5 py-2.5 sm:px-3 sm:py-2 pr-12 text-base sm:text-xs font-medium tabular-nums text-olive-900 placeholder:text-tan-400 focus:outline-none focus:border-olive-700"
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-tan-500 text-sm sm:text-xs">
                 sqft
