@@ -20,6 +20,7 @@ import {
   createClientInFirestore,
   deleteClientInFirestore,
   getRecreateBackupPrefix,
+  getSellerPropertyBackupPrefix,
   listUserSellerPdfClientIds,
   recreatingClientIds,
   saveSellerPropertyInFirestore,
@@ -67,21 +68,25 @@ interface CrmContextType {
     clientUpdates?: Partial<Client>
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteClient: (id: string) => void;
-  updateStage: (id: string, newStage: ClientStage) => void;
+  updateStage: (id: string, newStage: ClientStage) => Promise<{ ok: boolean; error?: string }>;
   logActivity: (
     id: string,
     type: ActivityType,
     summary: string,
     details?: string,
     outcome?: string
-  ) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
   rescheduleFollowUp: (
     id: string,
     newDate: string,
     note?: string
   ) => Promise<{ ok: boolean; error?: string }>;
   quickSnoozeFollowUp: (id: string, daysToAdd: number, note?: string) => void;
-  completeFollowUp: (id: string, completedNote?: string, nextDateOffsetDays?: number) => void;
+  completeFollowUp: (
+    id: string,
+    completedNote?: string,
+    nextDateOffsetDays?: number
+  ) => Promise<{ ok: boolean; error?: string }>;
   toggleMilestone: (clientId: string, milestoneId: string) => void;
   toggleUnread: (clientId: string) => void;
   markAsRead: (clientId: string) => void;
@@ -98,7 +103,11 @@ interface CrmContextType {
     status: SentPropertyStatus
   ) => void;
   deleteSentProperty: (clientId: string, propertyId: string) => void;
-  updateLastContactedDate: (clientId: string, dateIsoOrYmd: string, note?: string) => void;
+  updateLastContactedDate: (
+    clientId: string,
+    dateIsoOrYmd: string,
+    note?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
 
   // Data Tools
   clearAllClients: () => void;
@@ -346,6 +355,30 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         });
       });
 
+      // 1b. Recover any interrupted seller property backups stored locally
+      try {
+        const spPrefix = getSellerPropertyBackupPrefix(userId);
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(spPrefix)) {
+            const targetCid = k.slice(spPrefix.length);
+            if (!targetCid || deletedClientIdsRef.current.has(targetCid)) continue;
+            const rawSp = localStorage.getItem(k);
+            if (!rawSp) continue;
+            try {
+              const parsedSp = JSON.parse(rawSp) as SellerPropertyInfo;
+              if (parsedSp && typeof parsedSp === 'object' && !remoteSellerPropsRef.current[targetCid]) {
+                void saveSellerPropertyInFirestore(targetCid, parsedSp, userId).catch(() => {});
+              }
+            } catch {
+              // Ignore malformed backup entry
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
       // 2. Recover any orphaned sellerProperties or sellerPdfDocs whose client doc is missing
       if (!hasLoadedSellerPropsSnapshotRef.current || !hasLoadedPdfIdsRef.current) {
         return;
@@ -355,6 +388,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         ...Object.keys(remoteSellerPropsRef.current),
         ...pdfClientIdsRef.current,
       ]);
+      const claimedFallbackIds = new Set<string>();
 
       candidateIds.forEach((cid) => {
         const orphanMigratedKey = `closer_crm_orphan_migrated_${userId}_${cid}`;
@@ -367,20 +401,59 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         if (
           !cid ||
           remoteIds.has(cid) ||
-          alreadyMigratedOrphan ||
           deletedClientIdsRef.current.has(cid) ||
           recreatingClientIds.has(cid) ||
           recoveredOrphanIdsRef.current.has(cid)
         ) {
           return;
         }
-        recoveredOrphanIdsRef.current.add(cid);
+
         const sp = remoteSellerPropsRef.current[cid];
+        const spAddressLower = sp?.address?.trim().toLowerCase() || '';
+
+        // Find any earlier fallback stub created for this orphaned client so we preserve user edits
+        const fallbackMatch = remoteClientsRef.current.find((c) => {
+          if (c.id === cid || claimedFallbackIds.has(c.id)) return false;
+          const hasRecoveredMarker =
+            c.tags.includes('Recovered') ||
+            c.activity.some((a) => a.summary === 'Client record recovered from cloud property data');
+          if (!hasRecoveredMarker) return false;
+
+          if (spAddressLower) {
+            const cSpAddr =
+              (c.sellerProperty?.address || remoteSellerPropsRef.current[c.id]?.address || '')
+                .trim()
+                .toLowerCase();
+            if (cSpAddr && cSpAddr === spAddressLower) return true;
+            if (c.firstName.trim().toLowerCase() === spAddressLower) return true;
+            if (
+              c.activity.some((a) =>
+                Boolean(a.details && a.details.toLowerCase().includes(spAddressLower))
+              )
+            ) {
+              return true;
+            }
+            return false;
+          }
+
+          return (
+            !remoteSellerPropsRef.current[c.id] &&
+            !c.sellerProperty &&
+            c.activity.some((a) =>
+              Boolean(a.details?.includes('Linked uploaded property documents preserved.'))
+            )
+          );
+        });
+        if (fallbackMatch) {
+          claimedFallbackIds.add(fallbackMatch.id);
+        }
+
+        recoveredOrphanIdsRef.current.add(cid);
         const nowIso = new Date().toISOString();
         const todayStr = nowIso.split('T')[0];
         const firstName = sp?.address?.trim() || 'Recovered';
         const lastName = sp?.city?.trim() || 'Seller';
-        const recoveredClient: Client = {
+        const baseRecoveredClient: Client = {
           id: cid,
           firstName,
           lastName,
@@ -423,39 +496,66 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
           createdAt: nowIso,
         };
 
+        const mergedRecoveredClient: Client = fallbackMatch
+          ? {
+              ...fallbackMatch,
+              id: cid,
+              sellerProperty: fallbackMatch.sellerProperty || sp,
+              tags:
+                fallbackMatch.firstName.trim() !== firstName &&
+                fallbackMatch.firstName.trim() !== 'Recovered'
+                  ? fallbackMatch.tags.filter((t) => t !== 'Recovered')
+                  : fallbackMatch.tags,
+            }
+          : baseRecoveredClient;
+
         void checkClientDocStatus(cid).then(async (status) => {
-          if (status === 'owned') return;
+          if (status === 'owned') {
+            try {
+              localStorage.removeItem(orphanMigratedKey);
+            } catch {
+              // Ignore storage errors
+            }
+            return;
+          }
+          if (status === 'foreign' && alreadyMigratedOrphan) {
+            return;
+          }
           const targetId =
             status === 'foreign'
               ? `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
               : cid;
           try {
-            await createClientInFirestore({ ...recoveredClient, id: targetId }, userId);
+            await createClientInFirestore({ ...mergedRecoveredClient, id: targetId }, userId);
             if (status === 'foreign') {
               try {
                 localStorage.setItem(orphanMigratedKey, '1');
               } catch {
                 // Ignore storage errors
               }
-            }
-          } catch (firstErr) {
-            try {
-              const fallbackId =
-                targetId === cid
-                  ? `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-                  : targetId;
-              await createClientInFirestore(
-                { ...recoveredClient, id: fallbackId, sellerProperty: undefined },
-                userId
-              );
+            } else {
               try {
-                localStorage.setItem(orphanMigratedKey, '1');
+                localStorage.removeItem(orphanMigratedKey);
               } catch {
                 // Ignore storage errors
               }
-            } catch (err) {
-              console.error('Failed to recover orphaned seller client:', firstErr, err);
+              if (
+                fallbackMatch &&
+                fallbackMatch.id !== cid &&
+                !pdfClientIdsRef.current.includes(fallbackMatch.id)
+              ) {
+                setSelectedClientId((prev) => (prev === fallbackMatch.id ? cid : prev));
+                deletedClientIdsRef.current.add(fallbackMatch.id);
+                try {
+                  await deleteClientInFirestore(fallbackMatch.id);
+                } catch {
+                  // Non-fatal cleanup error
+                }
+              }
             }
+          } catch (err) {
+            recoveredOrphanIdsRef.current.delete(cid);
+            console.error('Failed to recover orphaned seller client:', err);
           }
         });
       });
@@ -777,14 +877,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         await pendingCreate.catch(() => {});
       }
       await saveSellerPropertyInFirestore(id, sellerProperty, userId);
-      // Mirror to /clients/{clientId} as well; do not fail the seller property save if legacy client doc sync warns
-      void updateClientInFirestore(
+      const syncResult = await updateClientInFirestore(
         updatedClient,
         userId,
         (nextId) => handleMigratedClientId(id, nextId)
-      ).catch((mirrorErr) => {
-        console.warn('Secondary /clients mirror sync warning:', mirrorErr);
-      });
+      );
+      if (syncResult?.migratedClientId && clientsRef.current.some((c) => c.id === id)) {
+        handleMigratedClientId(id, syncResult.migratedClientId);
+      }
       return { ok: true };
     } catch (err) {
       console.error('Firestore seller property save failed:', err);
@@ -828,7 +928,10 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     }
   };
 
-  const updateStage = (id: string, newStage: ClientStage) => {
+  const updateStage = (
+    id: string,
+    newStage: ClientStage
+  ): Promise<{ ok: boolean; error?: string }> => {
     const stageNames: Record<ClientStage, string> = {
       new_lead: 'New Lead',
       contacted: 'Contacted / Engaged',
@@ -839,7 +942,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     };
 
     const nowIso = new Date().toISOString();
-    applyAndSyncClientUpdate(id, (c) => {
+    return applyAndSyncClientUpdate(id, (c) => {
       const oldStage = c.stage;
       const updatedActivity: ActivityLog[] = [
         {
@@ -866,7 +969,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     summary: string,
     details?: string,
     outcome?: string
-  ) => {
+  ): Promise<{ ok: boolean; error?: string }> => {
     const nowIso = new Date().toISOString();
     const newEntry: ActivityLog = {
       id: `act-${Date.now()}`,
@@ -877,7 +980,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       outcome,
     };
 
-    applyAndSyncClientUpdate(id, (c) => ({
+    return applyAndSyncClientUpdate(id, (c) => ({
       ...c,
       isUnread: false,
       lastContactedAt: nowIso,
@@ -944,13 +1047,17 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     });
   };
 
-  const completeFollowUp = (id: string, completedNote?: string, nextDateOffsetDays?: number) => {
+  const completeFollowUp = (
+    id: string,
+    completedNote?: string,
+    nextDateOffsetDays?: number
+  ): Promise<{ ok: boolean; error?: string }> => {
     const nowIso = new Date().toISOString();
     const nextDate = new Date();
     nextDate.setDate(nextDate.getDate() + (nextDateOffsetDays ?? 7));
     const nextDateStr = nextDate.toISOString().split('T')[0];
 
-    applyAndSyncClientUpdate(id, (c) => {
+    return applyAndSyncClientUpdate(id, (c) => {
       const newActivity: ActivityLog = {
         id: `act-${Date.now()}`,
         timestamp: nowIso,
@@ -1114,14 +1221,18 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     });
   };
 
-  const updateLastContactedDate = (clientId: string, dateIsoOrYmd: string, note?: string) => {
+  const updateLastContactedDate = (
+    clientId: string,
+    dateIsoOrYmd: string,
+    note?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
     const nowIso = new Date().toISOString();
     let isoValue = dateIsoOrYmd;
     if (dateIsoOrYmd && !dateIsoOrYmd.includes('T')) {
       isoValue = new Date(`${dateIsoOrYmd}T12:00:00`).toISOString();
     }
 
-    applyAndSyncClientUpdate(clientId, (c) => {
+    return applyAndSyncClientUpdate(clientId, (c) => {
       const actItem: ActivityLog = {
         id: `act-${Date.now()}`,
         timestamp: nowIso,

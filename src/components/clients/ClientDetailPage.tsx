@@ -211,7 +211,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     }, isError ? 4500 : 2800);
   };
 
-  const handleSaveContactInfo = () => {
+  const handleSaveContactInfo = async () => {
     let secondaryContact: SecondaryContact | undefined = undefined;
     if (
       editHasSecondary &&
@@ -229,7 +229,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     const nextFirst = editFirstName.trim() || client.firstName;
     const nextLast = editLastName.trim() || client.lastName;
 
-    updateClient(client.id, {
+    const result = await updateClient(client.id, {
       firstName: nextFirst,
       lastName: nextLast,
       name: `${nextFirst} ${nextLast}`.trim(),
@@ -240,6 +240,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
       hasSecondaryContact: !!secondaryContact,
       secondaryContact,
     });
+
+    if (!result.ok) {
+      showToast(result.error || 'Could not save client info.', true);
+      return;
+    }
 
     setIsEditingContact(false);
     showToast('Client info updated');
@@ -264,12 +269,22 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     showToast('Next step saved & logged to History');
   };
 
-  const handleCompleteFollowUp = () => {
-    completeFollowUp(
+  const handleCompleteFollowUp = async () => {
+    if (isSavingFollowUp) return;
+    setIsSavingFollowUp(true);
+    setFollowUpFeedback(null);
+    const result = await completeFollowUp(
       client.id,
       followUpNote.trim() || client.nextFollowUpNote || 'Follow-up completed',
       7
     );
+    setIsSavingFollowUp(false);
+    if (!result.ok) {
+      const errText = result.error || 'Unable to sync follow-up completion right now.';
+      setFollowUpFeedback({ type: 'error', text: errText });
+      showToast(`Follow-up not synced: ${errText}`, true);
+      return;
+    }
     setFollowUpFeedback({
       type: 'success',
       text: 'Marked done · Next check-in set for +7 days & logged to History',
@@ -277,24 +292,36 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     showToast('Follow-up marked done & logged to History');
   };
 
-  const handleQuickAddNote = (e: React.FormEvent) => {
+  const handleQuickAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickNote.trim()) return;
-    logActivity(client.id, quickNoteType, quickNote.trim(), undefined, 'Logged');
+    const noteText = quickNote.trim();
+    const result = await logActivity(client.id, quickNoteType, noteText, undefined, 'Logged');
+    if (!result.ok) {
+      showToast(result.error || 'Unable to save activity note.', true);
+      return;
+    }
     setQuickNote('');
     showToast('Activity logged');
   };
 
-  const handleMarkContactedToday = () => {
+  const handleMarkContactedToday = async () => {
     const todayYmd = isoToDateInput(new Date().toISOString());
-    updateLastContactedDate(client.id, todayYmd, 'Marked contacted today');
+    const result = await updateLastContactedDate(client.id, todayYmd, 'Marked contacted today');
+    if (!result.ok) {
+      showToast(result.error || 'Unable to update last contacted date.', true);
+      return;
+    }
     showToast('Marked contacted today');
   };
 
-  const handleTogglePriority = () => {
-    updateClient(client.id, {
+  const handleTogglePriority = async () => {
+    const result = await updateClient(client.id, {
       priority: client.priority === 'hot' ? 'warm' : 'hot',
     });
+    if (!result.ok) {
+      showToast(result.error || 'Unable to update priority.', true);
+    }
   };
 
   const sentCount = client.sentProperties?.length || 0;
@@ -453,10 +480,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                     <span>Source</span>
                     <select
                       value={normalizeLeadSource(client.source)}
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const nextSource = e.target.value as LeadSource;
                         setEditSource(nextSource);
-                        updateClient(client.id, { source: nextSource });
+                        const result = await updateClient(client.id, { source: nextSource });
+                        if (!result.ok) {
+                          showToast(result.error || 'Unable to update source.', true);
+                          return;
+                        }
                         showToast('Source updated');
                       }}
                       aria-label="Client source"
@@ -572,9 +603,12 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               </label>
               <select
                 value={client.stage}
-                onChange={(e) =>
-                  updateStage(client.id, e.target.value as ClientStage)
-                }
+                onChange={async (e) => {
+                  const result = await updateStage(client.id, e.target.value as ClientStage);
+                  if (!result.ok) {
+                    showToast(result.error || 'Unable to update stage.', true);
+                  }
+                }}
                 aria-label="Client stage"
                 className="w-full min-h-[38px] sm:min-h-0 text-xs bg-[#F8F8F1] border border-[#D5DDD2] hover:border-[#355459]/40 rounded-md px-3 py-2 text-[#385453] font-semibold cursor-pointer focus:outline-none focus:border-olive-700"
               >

@@ -108,7 +108,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
   const [reasonForMove, setReasonForMove] = useState<string>(client.criteriaNotes || '');
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
   const [unsavedWarningMsg, setUnsavedWarningMsg] = useState<string | null>(null);
 
   const resetDraftFromClient = () => {
@@ -137,6 +139,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
     setHasUnsavedChanges(false);
     setHasUnsavedCriteria(false);
     setUnsavedWarningMsg(null);
+    setSaveErrorMsg(null);
   };
 
   // Sync if client prop changes
@@ -176,10 +179,12 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
     setHasUnsavedChanges(true);
     setHasUnsavedCriteria(true);
     setSaveSuccessMsg(null);
+    setSaveErrorMsg(null);
   };
 
   // Save criteria changes to CRM context
-  const handleSaveCriteria = () => {
+  const handleSaveCriteria = async () => {
+    if (isSaving) return;
     const cleanLocs = cleanClientLocations(locations);
     const safePrimary = cleanLocs.includes(primaryLoc) ? primaryLoc : cleanLocs[0] || 'Irvine';
 
@@ -192,7 +197,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
     const safeMinSqft = parsedMinSqft > 0 ? parsedMinSqft : 500;
     if (String(safeMinSqft) !== minSqftInput) setMinSqftInput(String(safeMinSqft));
 
-    updateClient(client.id, {
+    setIsSaving(true);
+    setSaveErrorMsg(null);
+    const result = await updateClient(client.id, {
       targetPriceMin: safeMin,
       targetPriceMax: safeMax,
       locations: cleanLocs,
@@ -204,6 +211,12 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       stories,
       criteriaNotes: reasonForMove.trim(),
     });
+    setIsSaving(false);
+
+    if (!result.ok) {
+      setSaveErrorMsg(result.error || 'Could not save search criteria to the cloud.');
+      return;
+    }
 
     setHasUnsavedChanges(false);
     setHasUnsavedCriteria(false);
@@ -338,14 +351,15 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
             <button
               type="button"
               onClick={handleSaveCriteria}
-              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer ${
+              disabled={isSaving}
+              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                 hasUnsavedChanges
                   ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
                   : 'bg-tan-100 hover:bg-tan-200 text-olive-900 border border-tan-300'
               }`}
             >
               <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              <span>Save Search Criteria</span>
+              <span>{isSaving ? 'Saving...' : 'Save Search Criteria'}</span>
             </button>
 
             {hasUnsavedChanges ? (
@@ -416,6 +430,20 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
               onClick={() => setUnsavedWarningMsg(null)}
               className="text-rust-600 hover:text-rust-900 cursor-pointer px-1"
               aria-label="Dismiss warning"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {saveErrorMsg && (
+          <div className="bg-rust-50 border border-rust-200 text-rust-800 px-3.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium">
+            <span>{saveErrorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setSaveErrorMsg(null)}
+              className="text-rust-600 hover:text-rust-900 cursor-pointer px-1"
+              aria-label="Dismiss error"
             >
               ✕
             </button>

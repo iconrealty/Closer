@@ -104,7 +104,7 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
     setTimeout(() => setToastMsg(null), 2500);
   };
 
-  const handleSaveContactInfo = () => {
+  const handleSaveContactInfo = async () => {
     let secondaryContact: SecondaryContact | undefined = undefined;
     if (editHasSecondary && (editSecFirstName.trim() || editSecLastName.trim())) {
       secondaryContact = {
@@ -116,7 +116,7 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
       };
     }
 
-    updateClient(client.id, {
+    const result = await updateClient(client.id, {
       firstName: editFirstName.trim() || client.firstName,
       lastName: editLastName.trim() || client.lastName,
       phone: editPhone.trim() || client.phone,
@@ -124,6 +124,11 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
       hasSecondaryContact: !!secondaryContact,
       secondaryContact,
     });
+
+    if (!result.ok) {
+      showToast(result.error || 'Could not save contact info');
+      return;
+    }
 
     setIsEditingContact(false);
     showToast('Contact info saved');
@@ -138,24 +143,32 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
     showToast('Next step saved & logged to History');
   };
 
-  const handleQuickAddNote = (e: React.FormEvent) => {
+  const handleQuickAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickNote.trim()) return;
-    logActivity(client.id, quickNoteType, quickNote.trim(), undefined, 'Logged');
+    const result = await logActivity(client.id, quickNoteType, quickNote.trim(), undefined, 'Logged');
+    if (!result.ok) {
+      showToast(result.error || 'Could not save note');
+      return;
+    }
     setQuickNote('');
     showToast('Note logged');
   };
 
-  const handleMarkContactedToday = () => {
+  const handleMarkContactedToday = async () => {
     const todayYmd = new Date().toISOString().split('T')[0];
-    updateLastContactedDate(client.id, todayYmd, 'Marked contacted today');
+    const result = await updateLastContactedDate(client.id, todayYmd, 'Marked contacted today');
+    if (!result.ok) {
+      showToast(result.error || 'Could not update last contacted date');
+      return;
+    }
     setLastCommDateInput(todayYmd);
     setIsEditingLastComm(false);
     showToast('Marked contacted today');
   };
 
   const handleCall = () => {
-    logActivity(
+    void logActivity(
       client.id,
       'call',
       `Call to ${formatClientDisplayName(client)}`,
@@ -165,10 +178,13 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
     window.location.href = `tel:${client.phone.replace(/[^0-9+]/g, '')}`;
   };
 
-  const handleTogglePriority = () => {
-    updateClient(client.id, {
+  const handleTogglePriority = async () => {
+    const result = await updateClient(client.id, {
       priority: client.priority === 'hot' ? 'warm' : 'hot',
     });
+    if (!result.ok) {
+      showToast(result.error || 'Could not update priority');
+    }
   };
 
   const sentCount = client.sentProperties?.length || 0;

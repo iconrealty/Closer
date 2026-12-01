@@ -48,17 +48,69 @@ function sanitizeId(rawId: string): string {
   return cleaned || `c-${Date.now()}`;
 }
 
-function clampString(val: unknown, maxLen: number, fallback = ''): string {
-  if (typeof val !== 'string') return fallback;
-  return val.slice(0, maxLen);
+function utf8ByteLength(str: string): number {
+  let bytes = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = str.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        i += 1;
+      } else {
+        bytes += 3;
+      }
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
 }
 
-function clampStringArray(val: unknown, maxItems: number, maxItemLen = 160): string[] {
+function clampString(val: unknown, maxBytes: number, fallback = ''): string {
+  if (typeof val !== 'string') return fallback;
+  if (maxBytes <= 0) return '';
+  let bytes = 0;
+  let endIdx = 0;
+  for (let i = 0; i < val.length; i += 1) {
+    const code = val.charCodeAt(i);
+    let charBytes = 1;
+    let step = 1;
+    if (code < 0x80) {
+      charBytes = 1;
+    } else if (code < 0x800) {
+      charBytes = 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = val.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        charBytes = 4;
+        step = 2;
+      } else {
+        continue;
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      continue;
+    } else {
+      charBytes = 3;
+    }
+    if (bytes + charBytes > maxBytes) break;
+    bytes += charBytes;
+    endIdx = i + step;
+    if (step === 2) i += 1;
+  }
+  return val.slice(0, endIdx);
+}
+
+function clampStringArray(val: unknown, maxItems: number, maxItemBytes = 160): string[] {
   if (!Array.isArray(val)) return [];
   return val
     .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     .slice(0, maxItems)
-    .map((item) => item.trim().slice(0, maxItemLen));
+    .map((item) => clampString(item.trim(), maxItemBytes));
 }
 
 function stripUndefined<T>(value: T): T {
@@ -762,15 +814,163 @@ const SELLER_PROPERTY_ALLOWED_KEYS = new Set([
   'updatedAt',
 ]);
 
-function hasLegacyDocMismatch(
+function hasLegacyIdentityOrTimestampMismatch(
   data: Record<string, unknown>,
   expectedIdKey: 'id' | 'clientId',
-  expectedIdValue: string,
-  allowedKeys: Set<string>
+  expectedIdValue: string
 ): boolean {
   if (data[expectedIdKey] !== expectedIdValue) return true;
   if (!(data.createdAt instanceof Timestamp)) return true;
-  return Object.keys(data).some((k) => !allowedKeys.has(k));
+  return false;
+}
+
+const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
+const VALID_LEAD_SOURCES = new Set(['Tiktok', 'IG', 'Self', 'Zillow', 'Facebook', 'Other']);
+
+export function diagnoseClientRuleViolations(
+  docData: Record<string, unknown>,
+  clientId: string,
+  userId: string
+): string[] {
+  const issues: string[] = [];
+  if (!VALID_ID_REGEX.test(clientId) || clientId.length < 1 || clientId.length > 128) {
+    issues.push('docId:invalid');
+  }
+  const required = [
+    'id', 'ownerId', 'firstName', 'lastName', 'name', 'phone', 'email',
+    'type', 'stage', 'priority', 'source', 'targetPriceMin', 'targetPriceMax',
+    'locations', 'criteriaNotes', 'preApproved', 'lastContactedAt',
+    'nextFollowUpDate', 'activity', 'tags',
+  ];
+  for (const k of required) {
+    if (!(k in docData)) issues.push(`missing:${k}`);
+  }
+  for (const k of Object.keys(docData)) {
+    if (!CLIENT_ALLOWED_KEYS.has(k)) issues.push(`unexpectedKey:${k}`);
+  }
+  if (docData.id !== clientId) issues.push('id:mismatch');
+  if (docData.ownerId !== userId) issues.push('ownerId:mismatch');
+  const checkStr = (field: string, minBytes: number, maxBytes: number, optional = false) => {
+    if (!(field in docData)) {
+      if (!optional) issues.push(`${field}:missing`);
+      return;
+    }
+    const v = docData[field];
+    if (typeof v !== 'string') {
+      issues.push(`${field}:notString`);
+      return;
+    }
+    const bytes = utf8ByteLength(v);
+    if (bytes < minBytes || bytes > maxBytes) {
+      issues.push(`${field}:bytes=${bytes} (limit ${minBytes}..${maxBytes})`);
+    }
+  };
+  checkStr('firstName', 1, 100);
+  checkStr('lastName', 0, 100);
+  checkStr('name', 1, 240);
+  checkStr('phone', 0, 40);
+  checkStr('email', 0, 254);
+  checkStr('criteriaNotes', 0, 5000);
+  checkStr('lastContactedAt', 0, 64);
+  checkStr('nextFollowUpDate', 0, 32);
+  checkStr('primaryLocation', 0, 120, true);
+  checkStr('stories', 0, 60, true);
+  checkStr('timeframe', 0, 120, true);
+  checkStr('lenderName', 0, 160, true);
+  checkStr('nextFollowUpNote', 0, 1000, true);
+  checkStr('avatarUrl', 0, 1000, true);
+
+  if (typeof docData.type !== 'string' || !VALID_TYPES.includes(docData.type as ClientType)) {
+    issues.push('type:invalid');
+  }
+  if (typeof docData.stage !== 'string' || !VALID_STAGES.includes(docData.stage as ClientStage)) {
+    issues.push('stage:invalid');
+  }
+  if (typeof docData.priority !== 'string' || !VALID_PRIORITIES.includes(docData.priority as Priority)) {
+    issues.push('priority:invalid');
+  }
+  if (typeof docData.source !== 'string' || !VALID_LEAD_SOURCES.has(docData.source)) {
+    issues.push('source:invalid');
+  }
+  if (typeof docData.targetPriceMin !== 'number' || !Number.isFinite(docData.targetPriceMin)) {
+    issues.push('targetPriceMin:invalid');
+  }
+  if (typeof docData.targetPriceMax !== 'number' || !Number.isFinite(docData.targetPriceMax)) {
+    issues.push('targetPriceMax:invalid');
+  }
+  if (typeof docData.preApproved !== 'boolean') {
+    issues.push('preApproved:notBool');
+  }
+  if (
+    'sellerProperty' in docData &&
+    (typeof docData.sellerProperty !== 'object' ||
+      docData.sellerProperty === null ||
+      Array.isArray(docData.sellerProperty) ||
+      Object.keys(docData.sellerProperty as Record<string, unknown>).length > 25)
+  ) {
+    issues.push('sellerProperty:invalidShape');
+  }
+  if (
+    'sentProperties' in docData &&
+    (!Array.isArray(docData.sentProperties) || docData.sentProperties.length > 200)
+  ) {
+    issues.push('sentProperties:invalid');
+  }
+  if (!Array.isArray(docData.activity) || docData.activity.length > 500) {
+    issues.push('activity:invalid');
+  }
+  return issues;
+}
+
+export function diagnoseSellerPropertyRuleViolations(
+  docData: Record<string, unknown>,
+  clientId: string,
+  userId: string
+): string[] {
+  const issues: string[] = [];
+  if (!VALID_ID_REGEX.test(clientId) || clientId.length < 1 || clientId.length > 128) {
+    issues.push('docId:invalid');
+  }
+  const required = ['clientId', 'ownerId', 'address', 'city', 'propertyType', 'beds', 'baths', 'sqft'];
+  for (const k of required) {
+    if (!(k in docData)) issues.push(`missing:${k}`);
+  }
+  for (const k of Object.keys(docData)) {
+    if (!SELLER_PROPERTY_ALLOWED_KEYS.has(k)) issues.push(`unexpectedKey:${k}`);
+  }
+  if (docData.clientId !== clientId) issues.push('clientId:mismatch');
+  if (docData.ownerId !== userId) issues.push('ownerId:mismatch');
+  const checkStr = (field: string, maxBytes: number, optional = false) => {
+    if (!(field in docData)) {
+      if (!optional) issues.push(`${field}:missing`);
+      return;
+    }
+    const v = docData[field];
+    if (typeof v !== 'string') {
+      issues.push(`${field}:notString`);
+      return;
+    }
+    const bytes = utf8ByteLength(v);
+    if (bytes > maxBytes) issues.push(`${field}:bytes=${bytes} (limit ${maxBytes})`);
+  };
+  checkStr('address', 240);
+  checkStr('city', 120);
+  checkStr('state', 40, true);
+  checkStr('zipCode', 20, true);
+  checkStr('propertyType', 60);
+  checkStr('lotSize', 80, true);
+  checkStr('stories', 60, true);
+  checkStr('garageSpaces', 40, true);
+  checkStr('condition', 80, true);
+  checkStr('upgradesAndFeatures', 3000, true);
+  checkStr('reasonForSelling', 1500, true);
+  checkStr('desiredTimeline', 120, true);
+  checkStr('cmaSummary', 6000, true);
+  return issues;
+}
+
+export function getSellerPropertyBackupPrefix(userId: string): string {
+  return `closer_crm_seller_prop_backup_${userId}_`;
 }
 
 export async function saveSellerPropertyInFirestore(
@@ -785,12 +985,15 @@ export async function saveSellerPropertyInFirestore(
   if (!cleanSeller) return;
 
   const ref = doc(db, 'sellerProperties', safeId);
-  const spBackupKey = `closer_crm_seller_prop_backup_${userId}_${safeId}`;
+  const spBackupKey = `${getSellerPropertyBackupPrefix(userId)}${safeId}`;
+  const createSellerPayload = {
+    clientId: safeId,
+    ownerId: userId,
+    ...stripUndefined(cleanSeller),
+  };
   const createSellerDoc = async () => {
     await setDoc(ref, {
-      clientId: safeId,
-      ownerId: userId,
-      ...stripUndefined(cleanSeller),
+      ...createSellerPayload,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -812,7 +1015,7 @@ export async function saveSellerPropertyInFirestore(
     existingSnapData = snap.data() as Record<string, unknown>;
     if (
       existingSnapData.ownerId === userId &&
-      hasLegacyDocMismatch(existingSnapData, 'clientId', safeId, SELLER_PROPERTY_ALLOWED_KEYS)
+      hasLegacyIdentityOrTimestampMismatch(existingSnapData, 'clientId', safeId)
     ) {
       try {
         localStorage.setItem(spBackupKey, JSON.stringify(cleanSeller));
@@ -834,18 +1037,37 @@ export async function saveSellerPropertyInFirestore(
         updatePayload[key] = deleteField();
       }
     }
+    if (existingSnapData) {
+      for (const existingKey of Object.keys(existingSnapData)) {
+        if (!SELLER_PROPERTY_ALLOWED_KEYS.has(existingKey)) {
+          updatePayload[existingKey] = deleteField();
+        }
+      }
+    }
 
     await updateDoc(ref, updatePayload);
+    try {
+      localStorage.removeItem(spBackupKey);
+    } catch {
+      // Ignore storage errors
+    }
   } catch (error) {
     const code =
       typeof error === 'object' && error !== null && 'code' in error
         ? String((error as { code?: string }).code)
         : '';
     const msg = error instanceof Error ? error.message : String(error);
-    if (
-      existingSnapData?.ownerId === userId &&
-      (code === 'permission-denied' || msg.includes('Missing or insufficient permissions'))
-    ) {
+    const isPermDenied =
+      code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+
+    if (isPermDenied) {
+      const ruleIssues = diagnoseSellerPropertyRuleViolations(createSellerPayload, safeId, userId);
+      if (ruleIssues.length > 0) {
+        console.error('Firestore sellerProperty rule diagnostic:', { path, ruleIssues });
+      }
+    }
+
+    if (existingSnapData?.ownerId === userId && isPermDenied) {
       try {
         try {
           localStorage.setItem(spBackupKey, JSON.stringify(cleanSeller));
@@ -891,8 +1113,9 @@ export async function createClientInFirestore(
   if (!db) return;
   const safeId = sanitizeId(client.id);
   const path = `clients/${safeId}`;
+  const mutableFields = buildMutableClientFields({ ...client, id: safeId }, userId);
   const payload = {
-    ...buildMutableClientFields({ ...client, id: safeId }, userId),
+    ...mutableFields,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -900,6 +1123,17 @@ export async function createClientInFirestore(
   try {
     await setDoc(doc(db, 'clients', safeId), payload);
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: string }).code)
+        : '';
+    const msg = error instanceof Error ? error.message : String(error);
+    if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+      const ruleIssues = diagnoseClientRuleViolations(mutableFields, safeId, userId);
+      if (ruleIssues.length > 0) {
+        console.error('Firestore client create rule diagnostic:', { path, ruleIssues });
+      }
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 
@@ -969,31 +1203,40 @@ function isValidExistingOptionalClientValue(key: ClientOptionalKey, val: unknown
       return typeof val === 'number' && Number.isFinite(val);
     case 'primaryLocation':
     case 'timeframe':
-      return typeof val === 'string' && val.length <= 120;
+      return typeof val === 'string' && utf8ByteLength(val) <= 120;
     case 'stories':
-      return typeof val === 'string' && val.length <= 60;
+      return typeof val === 'string' && utf8ByteLength(val) <= 60;
     case 'lenderName':
-      return typeof val === 'string' && val.length <= 160;
+      return typeof val === 'string' && utf8ByteLength(val) <= 160;
     case 'nextFollowUpNote':
     case 'avatarUrl':
-      return typeof val === 'string' && val.length <= 1000;
+      return typeof val === 'string' && utf8ByteLength(val) <= 1000;
     case 'propertyTypes':
       return (
         Array.isArray(val) &&
         val.length <= 15 &&
-        (val.length === 0 || (typeof val[0] === 'string' && val[0].length <= 160))
+        val.every((item) => typeof item === 'string' && utf8ByteLength(item) <= 160)
       );
     case 'mustHaves':
       return (
         Array.isArray(val) &&
         val.length <= 30 &&
-        (val.length === 0 || (typeof val[0] === 'string' && val[0].length <= 160))
+        val.every((item) => typeof item === 'string' && utf8ByteLength(item) <= 160)
       );
     case 'sentProperties':
-      return Array.isArray(val) && val.length <= 200 && (val.length === 0 || (typeof val[0] === 'object' && val[0] !== null));
+      return (
+        Array.isArray(val) &&
+        val.length <= 200 &&
+        val.every((item) => typeof item === 'object' && item !== null && !Array.isArray(item))
+      );
+    case 'sellerProperty':
+      return (
+        typeof val === 'object' &&
+        !Array.isArray(val) &&
+        Object.keys(val as Record<string, unknown>).length <= 25
+      );
     case 'secondaryContact':
     case 'propertyOfInterest':
-    case 'sellerProperty':
     case 'underContractDetails':
       return typeof val === 'object' && !Array.isArray(val);
     default:
@@ -1121,7 +1364,7 @@ export async function updateClientInFirestore(
     existingSnapData = snap.data() as Record<string, unknown>;
     if (
       existingSnapData.ownerId === userId &&
-      hasLegacyDocMismatch(existingSnapData, 'id', safeId, CLIENT_ALLOWED_KEYS)
+      hasLegacyIdentityOrTimestampMismatch(existingSnapData, 'id', safeId)
     ) {
       return await migrateOrRefreshClientDoc();
     }
@@ -1140,6 +1383,13 @@ export async function updateClientInFirestore(
         updatePayload[optKey] = deleteField();
       }
     }
+    if (existingSnapData) {
+      for (const existingKey of Object.keys(existingSnapData)) {
+        if (!CLIENT_ALLOWED_KEYS.has(existingKey)) {
+          updatePayload[existingKey] = deleteField();
+        }
+      }
+    }
 
     await updateDoc(ref, updatePayload);
     return {};
@@ -1151,6 +1401,17 @@ export async function updateClientInFirestore(
     const msg = error instanceof Error ? error.message : String(error);
     const isPermDenied =
       code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+
+    if (isPermDenied) {
+      const ruleIssues = diagnoseClientRuleViolations(
+        { id: safeId, ownerId: userId, ...fields },
+        safeId,
+        userId
+      );
+      if (ruleIssues.length > 0) {
+        console.error('Firestore client update rule diagnostic:', { path, ruleIssues });
+      }
+    }
 
     if (code === 'not-found' || msg.includes('No document to update')) {
       await createClientInFirestore({ ...client, id: safeId }, userId);
