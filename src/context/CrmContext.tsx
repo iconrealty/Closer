@@ -326,8 +326,22 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
             } catch {
               // Ignore storage errors
             }
-          } catch (err) {
-            console.error('Failed to recover client backup:', err);
+          } catch (firstErr) {
+            try {
+              const fallbackId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+              const { sellerProperty: _sp, sentProperties: _sent, ...minimalBackup } = parsed;
+              await createClientInFirestore(
+                { ...minimalBackup, id: fallbackId, sellerProperty: undefined },
+                userId
+              );
+              try {
+                localStorage.removeItem(k);
+              } catch {
+                // Ignore storage errors
+              }
+            } catch (err) {
+              console.error('Failed to recover client backup:', firstErr, err);
+            }
           }
         });
       });
@@ -343,9 +357,17 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       ]);
 
       candidateIds.forEach((cid) => {
+        const orphanMigratedKey = `closer_crm_orphan_migrated_${userId}_${cid}`;
+        let alreadyMigratedOrphan = false;
+        try {
+          alreadyMigratedOrphan = localStorage.getItem(orphanMigratedKey) === '1';
+        } catch {
+          alreadyMigratedOrphan = false;
+        }
         if (
           !cid ||
           remoteIds.has(cid) ||
+          alreadyMigratedOrphan ||
           deletedClientIdsRef.current.has(cid) ||
           recreatingClientIds.has(cid) ||
           recoveredOrphanIdsRef.current.has(cid)
@@ -365,7 +387,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
           name: `${firstName} ${lastName}`.trim(),
           phone: '',
           email: '',
-          type: 'seller',
+          type: 'buyer_seller',
           stage: 'contacted',
           priority: 'warm',
           source: 'Other',
@@ -379,7 +401,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
           minSqft: sp?.sqft,
           criteriaNotes:
             sp?.reasonForSelling ||
-            'Recovered from cloud property & PDF records. Update client name and contact details when ready.',
+            'Recovered from cloud property & PDF records. Click Edit profile to update client name and contact details.',
           preApproved: false,
           lastContactedAt: nowIso,
           nextFollowUpDate: todayStr,
@@ -409,8 +431,31 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
               : cid;
           try {
             await createClientInFirestore({ ...recoveredClient, id: targetId }, userId);
-          } catch (err) {
-            console.error('Failed to recover orphaned seller client:', err);
+            if (status === 'foreign') {
+              try {
+                localStorage.setItem(orphanMigratedKey, '1');
+              } catch {
+                // Ignore storage errors
+              }
+            }
+          } catch (firstErr) {
+            try {
+              const fallbackId =
+                targetId === cid
+                  ? `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+                  : targetId;
+              await createClientInFirestore(
+                { ...recoveredClient, id: fallbackId, sellerProperty: undefined },
+                userId
+              );
+              try {
+                localStorage.setItem(orphanMigratedKey, '1');
+              } catch {
+                // Ignore storage errors
+              }
+            } catch (err) {
+              console.error('Failed to recover orphaned seller client:', firstErr, err);
+            }
           }
         });
       });
