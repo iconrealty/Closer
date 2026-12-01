@@ -18,6 +18,7 @@ import {
   clearUserClientsInFirestore,
   createClientInFirestore,
   deleteClientInFirestore,
+  recreatingClientIds,
   saveSellerPropertyInFirestore,
   subscribeToUserClients,
   subscribeToUserSellerProperties,
@@ -261,8 +262,19 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         }
       }
 
-      remoteClientsRef.current = remoteClients;
-      const merged = mergeSellerProps(remoteClients, remoteSellerPropsRef.current);
+      const preserved =
+        recreatingClientIds.size > 0
+          ? clientsRef.current.filter(
+              (c) =>
+                recreatingClientIds.has(c.id) &&
+                !remoteClients.some((r) => r.id === c.id)
+            )
+          : [];
+      const baseRemote =
+        preserved.length > 0 ? [...preserved, ...remoteClients] : remoteClients;
+
+      remoteClientsRef.current = baseRemote;
+      const merged = mergeSellerProps(baseRemote, remoteSellerPropsRef.current);
       clientsRef.current = merged;
       setClients(merged);
     });

@@ -676,6 +676,93 @@ export function subscribeToUserSellerProperties(
   );
 }
 
+export const recreatingClientIds = new Set<string>();
+
+const CLIENT_ALLOWED_KEYS = new Set([
+  'id',
+  'ownerId',
+  'firstName',
+  'lastName',
+  'name',
+  'phone',
+  'email',
+  'hasSecondaryContact',
+  'secondaryContact',
+  'type',
+  'stage',
+  'priority',
+  'source',
+  'targetPriceMin',
+  'targetPriceMax',
+  'locations',
+  'primaryLocation',
+  'propertyTypes',
+  'bedsMin',
+  'bathsMin',
+  'minSqft',
+  'stories',
+  'garageSpaces',
+  'mustHaves',
+  'timeframe',
+  'preApprovalAmount',
+  'criteriaNotes',
+  'preApproved',
+  'lenderName',
+  'lastContactedAt',
+  'nextFollowUpDate',
+  'nextFollowUpNote',
+  'propertyOfInterest',
+  'sellerProperty',
+  'sentProperties',
+  'underContractDetails',
+  'activity',
+  'avatarUrl',
+  'tags',
+  'isUnread',
+  'createdAt',
+  'updatedAt',
+]);
+
+const SELLER_PROPERTY_ALLOWED_KEYS = new Set([
+  'clientId',
+  'ownerId',
+  'address',
+  'city',
+  'state',
+  'zipCode',
+  'propertyType',
+  'beds',
+  'baths',
+  'sqft',
+  'lotSize',
+  'yearBuilt',
+  'stories',
+  'garageSpaces',
+  'condition',
+  'upgradesAndFeatures',
+  'reasonForSelling',
+  'desiredTimeline',
+  'competitivePrice',
+  'marketPrice',
+  'aspirationalPrice',
+  'cmaSummary',
+  'cmaTalkingPoints',
+  'cmaComps',
+  'createdAt',
+  'updatedAt',
+]);
+
+function hasLegacyDocMismatch(
+  data: Record<string, unknown>,
+  expectedIdKey: 'id' | 'clientId',
+  expectedIdValue: string,
+  allowedKeys: Set<string>
+): boolean {
+  if (data[expectedIdKey] !== expectedIdValue) return true;
+  if (!(data.createdAt instanceof Timestamp)) return true;
+  return Object.keys(data).some((k) => !allowedKeys.has(k));
+}
+
 export async function saveSellerPropertyInFirestore(
   clientId: string,
   sellerProperty: SellerPropertyInfo,
@@ -688,34 +775,63 @@ export async function saveSellerPropertyInFirestore(
   if (!cleanSeller) return;
 
   const ref = doc(db, 'sellerProperties', safeId);
+  const createSellerDoc = () =>
+    setDoc(ref, {
+      clientId: safeId,
+      ownerId: userId,
+      ...stripUndefined(cleanSeller),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
 
+  let existingSnapData: Record<string, unknown> | null = null;
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
-      await setDoc(ref, {
-        clientId: safeId,
-        ownerId: userId,
-        ...stripUndefined(cleanSeller),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await createSellerDoc();
       return;
     }
 
-    const existingData = snap.data() as Record<string, unknown>;
+    existingSnapData = snap.data() as Record<string, unknown>;
+    if (
+      existingSnapData.ownerId === userId &&
+      hasLegacyDocMismatch(existingSnapData, 'clientId', safeId, SELLER_PROPERTY_ALLOWED_KEYS)
+    ) {
+      await deleteDoc(ref);
+      await createSellerDoc();
+      return;
+    }
+
     const updatePayload: Record<string, unknown> = {
       ...stripUndefined(cleanSeller),
       updatedAt: serverTimestamp(),
     };
 
     for (const key of SELLER_PROPERTY_OPTIONAL_KEYS) {
-      if (cleanSeller[key] === undefined && existingData && key in existingData) {
+      if (cleanSeller[key] === undefined && existingSnapData && key in existingSnapData) {
         updatePayload[key] = deleteField();
       }
     }
 
     await updateDoc(ref, updatePayload);
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: string }).code)
+        : '';
+    const msg = error instanceof Error ? error.message : String(error);
+    if (
+      existingSnapData?.ownerId === userId &&
+      (code === 'permission-denied' || msg.includes('Missing or insufficient permissions'))
+    ) {
+      try {
+        await deleteDoc(ref);
+        await createSellerDoc();
+        return;
+      } catch (recreateErr) {
+        handleFirestoreError(recreateErr, OperationType.WRITE, path);
+      }
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -756,10 +872,34 @@ export async function updateClientInFirestore(
   delete fields.id;
   delete fields.ownerId;
 
+  const recreateClientDoc = async () => {
+    recreatingClientIds.add(safeId);
+    try {
+      await deleteDoc(ref);
+      await setDoc(ref, {
+        ...buildMutableClientFields({ ...client, id: safeId }, userId),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } finally {
+      recreatingClientIds.delete(safeId);
+    }
+  };
+
+  let existingSnapData: Record<string, unknown> | null = null;
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await createClientInFirestore({ ...client, id: safeId }, userId);
+      return;
+    }
+
+    existingSnapData = snap.data() as Record<string, unknown>;
+    if (
+      existingSnapData.ownerId === userId &&
+      hasLegacyDocMismatch(existingSnapData, 'id', safeId, CLIENT_ALLOWED_KEYS)
+    ) {
+      await recreateClientDoc();
       return;
     }
 
@@ -776,6 +916,17 @@ export async function updateClientInFirestore(
     if (code === 'not-found' || msg.includes('No document to update')) {
       await createClientInFirestore({ ...client, id: safeId }, userId);
       return;
+    }
+    if (
+      existingSnapData?.ownerId === userId &&
+      (code === 'permission-denied' || msg.includes('Missing or insufficient permissions'))
+    ) {
+      try {
+        await recreateClientDoc();
+        return;
+      } catch (recreateErr) {
+        handleFirestoreError(recreateErr, OperationType.UPDATE, path);
+      }
     }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
