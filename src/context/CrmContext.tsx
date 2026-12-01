@@ -72,7 +72,11 @@ interface CrmContextType {
     details?: string,
     outcome?: string
   ) => void;
-  rescheduleFollowUp: (id: string, newDate: string, note?: string) => void;
+  rescheduleFollowUp: (
+    id: string,
+    newDate: string,
+    note?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   quickSnoozeFollowUp: (id: string, daysToAdd: number, note?: string) => void;
   completeFollowUp: (id: string, completedNote?: string, nextDateOffsetDays?: number) => void;
   toggleMilestone: (clientId: string, milestoneId: string) => void;
@@ -243,14 +247,17 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         }
         const localSeed = readCachedClients(storageKey);
         if (!alreadyMigrated && localSeed.length > 0) {
-          try {
-            localStorage.setItem(migratedKey, '1');
-          } catch {
-            // Ignore storage errors
-          }
-          void batchImportClientsInFirestore(localSeed, userId).catch((err) => {
-            console.error('Local-to-cloud migration error:', err);
-          });
+          void batchImportClientsInFirestore(localSeed, userId)
+            .then(() => {
+              try {
+                localStorage.setItem(migratedKey, '1');
+              } catch {
+                // Ignore storage errors
+              }
+            })
+            .catch((err) => {
+              console.error('Local-to-cloud migration error:', err);
+            });
           return;
         }
       } else if (remoteClients.length > 0) {
@@ -354,7 +361,21 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       if (pendingCreate) {
         await pendingCreate.catch(() => {});
       }
-      await updateClientInFirestore(updatedClient, userId);
+      const syncResult = await updateClientInFirestore(updatedClient, userId);
+      if (syncResult?.migratedClientId) {
+        const nextId = syncResult.migratedClientId;
+        const migratedList = clientsRef.current.map((c) =>
+          c.id === id ? { ...c, id: nextId } : c
+        );
+        clientsRef.current = migratedList;
+        setClients(migratedList);
+        setSelectedClientId((prev) => (prev === id ? nextId : prev));
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(migratedList));
+        } catch {
+          console.error('Failed to write to localStorage');
+        }
+      }
     } catch (err) {
       console.error('Firestore update failed:', err);
       const rawMsg = err instanceof Error ? err.message : String(err);
@@ -584,12 +605,36 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     }));
   };
 
-  const rescheduleFollowUp = (id: string, newDate: string, note?: string) => {
-    applyAndSyncClientUpdate(id, (c) => ({
-      ...c,
-      nextFollowUpDate: newDate,
-      nextFollowUpNote: note !== undefined ? note : c.nextFollowUpNote,
-    }));
+  const rescheduleFollowUp = (
+    id: string,
+    newDate: string,
+    note?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const safeDate = (newDate || '').trim() || new Date().toISOString().split('T')[0];
+    const trimmedNote = note !== undefined ? note.trim() : undefined;
+    const nowIso = new Date().toISOString();
+
+    return applyAndSyncClientUpdate(id, (c) => {
+      const resolvedNote =
+        trimmedNote !== undefined ? trimmedNote : c.nextFollowUpNote;
+      const newActivity: ActivityLog = {
+        id: `act-${Date.now()}`,
+        timestamp: nowIso,
+        type: 'note',
+        summary: resolvedNote
+          ? `Next step scheduled: ${resolvedNote}`
+          : `Follow-up scheduled for ${safeDate}`,
+        details: `Due date: ${safeDate}`,
+        outcome: 'Scheduled',
+      };
+
+      return {
+        ...c,
+        nextFollowUpDate: safeDate,
+        nextFollowUpNote: resolvedNote,
+        activity: [newActivity, ...c.activity],
+      };
+    });
   };
 
   const quickSnoozeFollowUp = (id: string, daysToAdd: number, note?: string) => {

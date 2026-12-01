@@ -67,6 +67,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     deleteClient,
     logActivity,
     rescheduleFollowUp,
+    completeFollowUp,
     updateLastContactedDate,
     hasUnsavedCriteria,
     unsavedCriteriaWarningTick,
@@ -120,6 +121,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastIsError, setToastIsError] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
+  const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
+  const [followUpFeedback, setFollowUpFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     setActiveTab(getDefaultTabForType(client.type));
@@ -127,6 +135,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     setIsConfirmingDelete(false);
     setFollowUpDate(client.nextFollowUpDate);
     setFollowUpNote(client.nextFollowUpNote || '');
+    setFollowUpFeedback(null);
     setEditFirstName(client.firstName || '');
     setEditLastName(client.lastName || '');
     setEditType(client.type);
@@ -186,9 +195,16 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     setActiveTab(tab);
   };
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, isError = false) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 2400);
+    setToastIsError(isError);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, isError ? 4500 : 2800);
   };
 
   const handleSaveContactInfo = () => {
@@ -225,9 +241,36 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
     showToast('Client info updated');
   };
 
-  const handleSaveFollowUp = () => {
-    rescheduleFollowUp(client.id, followUpDate, followUpNote);
-    showToast('Follow-up saved');
+  const handleSaveFollowUp = async () => {
+    if (isSavingFollowUp) return;
+    setIsSavingFollowUp(true);
+    setFollowUpFeedback(null);
+    const result = await rescheduleFollowUp(client.id, followUpDate, followUpNote);
+    setIsSavingFollowUp(false);
+    if (!result.ok) {
+      const errText = result.error || 'Unable to sync follow-up right now.';
+      setFollowUpFeedback({ type: 'error', text: errText });
+      showToast(`Follow-up not synced: ${errText}`, true);
+      return;
+    }
+    setFollowUpFeedback({
+      type: 'success',
+      text: 'Saved and added to History',
+    });
+    showToast('Next step saved & logged to History');
+  };
+
+  const handleCompleteFollowUp = () => {
+    completeFollowUp(
+      client.id,
+      followUpNote.trim() || client.nextFollowUpNote || 'Follow-up completed',
+      7
+    );
+    setFollowUpFeedback({
+      type: 'success',
+      text: 'Marked done · Next check-in set for +7 days & logged to History',
+    });
+    showToast('Follow-up marked done & logged to History');
   };
 
   const handleQuickAddNote = (e: React.FormEvent) => {
@@ -288,15 +331,23 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
       {/* Subtle inline confirmation banner */}
       {toastMsg && (
-        <div className="no-print bg-olive-800 text-cream text-xs px-5 py-2 flex items-center justify-between shrink-0 sticky top-0 z-20">
+        <div
+          className={`no-print text-cream text-xs px-5 py-2 flex items-center justify-between shrink-0 sticky top-0 z-20 ${
+            toastIsError ? 'bg-rust-700' : 'bg-olive-800'
+          }`}
+        >
           <span className="flex items-center gap-1.5 font-medium">
-            <Check className="w-3.5 h-3.5 text-amber-200" />
+            {toastIsError ? (
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+            ) : (
+              <Check className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+            )}
             {toastMsg}
           </span>
           <button
             type="button"
             onClick={() => setToastMsg(null)}
-            className="text-olive-200 hover:text-cream cursor-pointer px-1"
+            className="text-cream/80 hover:text-cream cursor-pointer px-1"
             aria-label="Dismiss notification"
           >
             ✕
@@ -847,19 +898,74 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                     <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B] mt-1">
                       Keep things moving
                     </h2>
-                    <p className="text-xs text-[#6B7872] tabular-nums mt-0.5">
-                      {getRelativeDaysLabel(client.nextFollowUpDate).label}
+                    <p className="text-xs text-[#6B7872] mt-0.5">
+                      Schedules when this client surfaces in Dashboard Due Today / Catch Up, Daily Queue, Assistant rail, and logs to History.
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleMarkContactedToday}
-                    className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-transparent hover:bg-[#F1EEE6] border border-[#DCD8CD] text-[#355459] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
-                  >
-                    Mark Touched Today
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCompleteFollowUp}
+                      className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-transparent hover:bg-[#F1EEE6] border border-[#DCD8CD] text-[#355459] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      Mark Step Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleMarkContactedToday}
+                      className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-transparent hover:bg-[#F1EEE6] border border-[#DCD8CD] text-[#355459] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      Mark Touched Today
+                    </button>
+                  </div>
                 </div>
+
+                {/* Current saved plan summary */}
+                {(() => {
+                  const rel = getRelativeDaysLabel(client.nextFollowUpDate);
+                  return (
+                    <div className="rounded-lg border border-[#E6E0D3] bg-[#F8F6F0] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8D704F]">
+                            Scheduled Plan
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded ${
+                              rel.isOverdue
+                                ? 'bg-rust-50 text-rust-700 border border-rust-200'
+                                : rel.isToday
+                                ? 'bg-olive-100 text-olive-800 border border-olive-200'
+                                : 'bg-cream text-[#355459] border border-[#E3DED3]'
+                            }`}
+                          >
+                            {rel.label} ({client.nextFollowUpDate})
+                          </span>
+                        </div>
+                        <p className="text-[#2C484B] font-medium break-words">
+                          {client.nextFollowUpNote?.trim()
+                            ? client.nextFollowUpNote
+                            : 'No next step note saved yet.'}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTab('activity')}
+                        className="text-[11px] font-semibold text-olive-700 hover:text-olive-900 hover:underline underline-offset-2 shrink-0 self-start sm:self-center cursor-pointer"
+                      >
+                        View in History →
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                {client.stage === 'new_lead' && (
+                  <p className="text-[11px] text-[#7D6C56] bg-[#FAF6EC] border border-[#EAE0C8] rounded-md px-3 py-2">
+                    This client is currently in <strong>New Lead</strong> stage, so they appear in <strong>New Leads</strong> queues until moved to Contacted or Active Showing. Their saved Next Step still logs to History and displays on their New Lead card.
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
@@ -869,7 +975,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                     <input
                       type="date"
                       value={followUpDate}
-                      onChange={(e) => setFollowUpDate(e.target.value)}
+                      onChange={(e) => {
+                        setFollowUpDate(e.target.value);
+                        setFollowUpFeedback(null);
+                      }}
                       className="w-full min-h-[42px] sm:min-h-0 bg-[#FBFAF6] border border-[#E3DED3] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#2C484B] tabular-nums focus:outline-none focus:border-olive-700"
                     />
                   </div>
@@ -891,6 +1000,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                             const d = new Date();
                             d.setDate(d.getDate() + opt.days);
                             setFollowUpDate(d.toISOString().split('T')[0]);
+                            setFollowUpFeedback(null);
                           }}
                           className="flex-1 min-h-[42px] sm:min-h-0 px-2.5 py-1.5 bg-tan-100 hover:bg-tan-200 rounded-md text-xs font-medium text-[#2C484B] cursor-pointer transition-colors"
                         >
@@ -908,19 +1018,41 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                   <input
                     type="text"
                     value={followUpNote}
-                    onChange={(e) => setFollowUpNote(e.target.value)}
+                    onChange={(e) => {
+                      setFollowUpNote(e.target.value);
+                      setFollowUpFeedback(null);
+                    }}
                     placeholder="e.g. Check in on neighborhoods after weekend tour"
                     className="w-full min-h-[42px] sm:min-h-0 bg-[#FBFAF6] border border-[#E3DED3] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#2C484B] focus:outline-none focus:border-olive-700"
                   />
                 </div>
 
-                <div className="flex justify-end pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                  <div className="text-xs min-h-[18px]">
+                    {followUpFeedback && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-medium ${
+                          followUpFeedback.type === 'error'
+                            ? 'text-rust-700'
+                            : 'text-olive-700'
+                        }`}
+                      >
+                        {followUpFeedback.type === 'success' ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{followUpFeedback.text}</span>
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={handleSaveFollowUp}
-                    className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-4 py-2 sm:py-1.5 bg-olive-700 hover:bg-olive-800 text-cream rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                    disabled={isSavingFollowUp}
+                    className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-4 py-2 sm:py-1.5 bg-olive-700 hover:bg-olive-800 disabled:opacity-60 text-cream rounded-lg text-xs font-semibold cursor-pointer transition-colors"
                   >
-                    Save Follow-Up
+                    {isSavingFollowUp ? 'Saving...' : 'Save Follow-Up'}
                   </button>
                 </div>
               </section>

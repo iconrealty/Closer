@@ -72,6 +72,11 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
   const [followUpDate, setFollowUpDate] = useState(client.nextFollowUpDate);
   const [followUpNote, setFollowUpNote] = useState(client.nextFollowUpNote || '');
 
+  useEffect(() => {
+    setFollowUpDate(client.nextFollowUpDate);
+    setFollowUpNote(client.nextFollowUpNote || '');
+  }, [client.id, client.nextFollowUpDate, client.nextFollowUpNote]);
+
   // Log Note State
   const [quickNote, setQuickNote] = useState('');
   const [quickNoteType, setQuickNoteType] = useState<ActivityType>('note');
@@ -124,9 +129,13 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
     showToast('Contact info saved');
   };
 
-  const handleSaveFollowUp = () => {
-    rescheduleFollowUp(client.id, followUpDate, followUpNote);
-    showToast('Follow-up updated');
+  const handleSaveFollowUp = async () => {
+    const result = await rescheduleFollowUp(client.id, followUpDate, followUpNote);
+    if (!result.ok) {
+      showToast(result.error || 'Could not save follow-up');
+      return;
+    }
+    showToast('Next step saved & logged to History');
   };
 
   const handleQuickAddNote = (e: React.FormEvent) => {
@@ -606,6 +615,7 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-tan-200">
                   <span className="text-xs sm:text-[11px] text-tan-500 tabular-nums">
                     Status: {getRelativeDaysLabel(client.nextFollowUpDate).label}
+                    {client.nextFollowUpNote ? ` · ${client.nextFollowUpNote}` : ''}
                   </span>
                   <button
                     type="button"

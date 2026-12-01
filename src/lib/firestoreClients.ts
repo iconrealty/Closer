@@ -407,7 +407,13 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
     nextFollowUpDate:
       clampString(client.nextFollowUpDate, 32) || new Date().toISOString().split('T')[0],
     activity: Array.isArray(client.activity)
-      ? stripUndefined(client.activity.slice(0, 500))
+      ? stripUndefined(
+          client.activity
+            .filter((item): item is Client['activity'][number] =>
+              Boolean(item && typeof item === 'object' && !Array.isArray(item))
+            )
+            .slice(0, 500)
+        )
       : [],
     tags: clampStringArray(client.tags, 30),
   };
@@ -862,8 +868,8 @@ export async function createClientInFirestore(
 export async function updateClientInFirestore(
   client: Client,
   userId: string
-): Promise<void> {
-  if (!db) return;
+): Promise<{ migratedClientId?: string }> {
+  if (!db) return {};
   const safeId = sanitizeId(client.id);
   const path = `clients/${safeId}`;
   const ref = doc(db, 'clients', safeId);
@@ -886,12 +892,22 @@ export async function updateClientInFirestore(
     }
   };
 
+  const migrateToFreshClientId = async (): Promise<{ migratedClientId: string }> => {
+    const freshId = sanitizeId(
+      `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    );
+    await createClientInFirestore({ ...client, id: freshId }, userId);
+    return { migratedClientId: freshId };
+  };
+
   let existingSnapData: Record<string, unknown> | null = null;
+  let readAttempted = false;
   try {
     const snap = await getDoc(ref);
+    readAttempted = true;
     if (!snap.exists()) {
       await createClientInFirestore({ ...client, id: safeId }, userId);
-      return;
+      return {};
     }
 
     existingSnapData = snap.data() as Record<string, unknown>;
@@ -900,30 +916,38 @@ export async function updateClientInFirestore(
       hasLegacyDocMismatch(existingSnapData, 'id', safeId, CLIENT_ALLOWED_KEYS)
     ) {
       await recreateClientDoc();
-      return;
+      return {};
     }
 
     await updateDoc(ref, {
       ...fields,
       updatedAt: serverTimestamp(),
     });
+    return {};
   } catch (error) {
     const code =
       typeof error === 'object' && error !== null && 'code' in error
         ? String((error as { code?: string }).code)
         : '';
     const msg = error instanceof Error ? error.message : String(error);
+    const isPermDenied =
+      code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+
     if (code === 'not-found' || msg.includes('No document to update')) {
       await createClientInFirestore({ ...client, id: safeId }, userId);
-      return;
+      return {};
     }
-    if (
-      existingSnapData?.ownerId === userId &&
-      (code === 'permission-denied' || msg.includes('Missing or insufficient permissions'))
-    ) {
+
+    // If getDoc itself failed with permission-denied, the remote doc ID belongs to a
+    // legacy/unowned or other-user record; preserve user's data under a fresh owner-scoped ID.
+    if (!readAttempted && isPermDenied) {
+      return await migrateToFreshClientId();
+    }
+
+    if (existingSnapData?.ownerId === userId && isPermDenied) {
       try {
         await recreateClientDoc();
-        return;
+        return {};
       } catch (recreateErr) {
         handleFirestoreError(recreateErr, OperationType.UPDATE, path);
       }
@@ -989,34 +1013,40 @@ export async function batchImportClientsInFirestore(
 ): Promise<void> {
   if (!db || clientsToImport.length === 0) return;
   try {
-    for (let i = 0; i < clientsToImport.length; i += 200) {
-      const batch = writeBatch(db);
-      const chunk = clientsToImport.slice(i, i + 200);
-      for (const client of chunk) {
-        const safeId = sanitizeId(
-          client.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-        );
-        const payload = {
-          ...buildMutableClientFields({ ...client, id: safeId }, userId),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        };
-        batch.set(doc(db, 'clients', safeId), payload);
+    for (const client of clientsToImport) {
+      let targetId = sanitizeId(
+        client.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      );
+      const ref = doc(db, 'clients', targetId);
 
-        if (client.sellerProperty) {
-          const cleanSeller = sanitizeSellerProperty(client.sellerProperty);
-          if (cleanSeller) {
-            batch.set(doc(db, 'sellerProperties', safeId), {
-              clientId: safeId,
-              ownerId: userId,
-              ...stripUndefined(cleanSeller),
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
+      try {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const existingData = snap.data() as Record<string, unknown>;
+          if (existingData.ownerId === userId) {
+            await updateClientInFirestore({ ...client, id: targetId }, userId);
+            continue;
           }
+          targetId = sanitizeId(
+            `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+          );
+        }
+      } catch (readErr) {
+        const code =
+          typeof readErr === 'object' && readErr !== null && 'code' in readErr
+            ? String((readErr as { code?: string }).code)
+            : '';
+        const msg = readErr instanceof Error ? readErr.message : String(readErr);
+        if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+          targetId = sanitizeId(
+            `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+          );
+        } else {
+          throw readErr;
         }
       }
-      await batch.commit();
+
+      await createClientInFirestore({ ...client, id: targetId }, userId);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'clients');
