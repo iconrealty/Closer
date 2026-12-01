@@ -3,9 +3,15 @@ import { useCrm } from '../../context/CrmContext';
 import {
   ActivityType,
   Client,
+  ExpectedEscrowTimeline,
   formatClientDisplayName,
 } from '../../types/crm';
 import { Avatar } from '../common/Avatar';
+import { EscrowTimelineBadge } from '../common/EscrowTimelineControls';
+import {
+  EXPECTED_ESCROW_TIMELINE_OPTIONS,
+  compareEscrowTimelines,
+} from '../../utils/escrowTimeline';
 import {
   formatCurrency,
   formatDate,
@@ -58,6 +64,8 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   } = useCrm();
 
   const [metricFocus, setMetricFocus] = useState<MetricFocus>('attention');
+  const [escrowFilter, setEscrowFilter] = useState<'all' | 'unassigned' | ExpectedEscrowTimeline>('all');
+  const [focusedSort, setFocusedSort] = useState<'default' | 'escrow_asc' | 'escrow_desc'>('default');
   const [snoozeClientId, setSnoozeClientId] = useState<string | null>(null);
   const [checkedShowingIds, setCheckedShowingIds] = useState<Set<string>>(new Set());
 
@@ -131,20 +139,41 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   );
 
   const focusedClients = useMemo(() => {
+    let base: Client[];
     switch (metricFocus) {
       case 'circle':
-        return circleClients;
+        base = circleClients;
+        break;
       case 'in_motion':
-        return inMotionClients;
+        base = inMotionClients;
+        break;
       case 'attention':
-        return needsAttentionClients;
+        base = needsAttentionClients;
+        break;
       case 'pipeline':
-        return pipelineClients;
+        base = pipelineClients;
+        break;
       case 'unread':
-        return unreadClients;
+        base = unreadClients;
+        break;
       default:
-        return needsAttentionClients;
+        base = needsAttentionClients;
     }
+
+    const filteredByEscrow = base.filter((c) => {
+      if (escrowFilter === 'unassigned') return !c.expectedEscrowTimeline;
+      if (escrowFilter !== 'all') return c.expectedEscrowTimeline === escrowFilter;
+      return true;
+    });
+
+    if (focusedSort === 'default') return filteredByEscrow;
+    return [...filteredByEscrow].sort((a, b) =>
+      compareEscrowTimelines(
+        a.expectedEscrowTimeline,
+        b.expectedEscrowTimeline,
+        focusedSort === 'escrow_asc' ? 'asc' : 'desc'
+      )
+    );
   }, [
     metricFocus,
     circleClients,
@@ -152,6 +181,8 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
     needsAttentionClients,
     pipelineClients,
     unreadClients,
+    escrowFilter,
+    focusedSort,
   ]);
 
   // Tab 2: Today's Follow-Through ("The Next Right Thing")
@@ -708,7 +739,31 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 text-sm sm:text-xs">
+                <div className="flex items-center gap-2 text-sm sm:text-xs flex-wrap">
+                  <select
+                    value={escrowFilter}
+                    onChange={(e) => setEscrowFilter(e.target.value as any)}
+                    aria-label="Filter by expected escrow timeline"
+                    className="min-h-[42px] sm:min-h-0 px-2.5 py-2 sm:py-1.5 rounded-lg border border-tan-200 bg-cream text-olive-900 text-xs font-medium focus:outline-none focus:border-olive-700 cursor-pointer"
+                  >
+                    <option value="all">Escrow: All</option>
+                    {EXPECTED_ESCROW_TIMELINE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                    <option value="unassigned">Not Set</option>
+                  </select>
+                  <select
+                    value={focusedSort}
+                    onChange={(e) => setFocusedSort(e.target.value as any)}
+                    aria-label="Sort by expected escrow timeline"
+                    className="min-h-[42px] sm:min-h-0 px-2.5 py-2 sm:py-1.5 rounded-lg border border-tan-200 bg-cream text-olive-900 text-xs font-medium focus:outline-none focus:border-olive-700 cursor-pointer"
+                  >
+                    <option value="default">Sort: Default</option>
+                    <option value="escrow_asc">Escrow: Soonest</option>
+                    <option value="escrow_desc">Escrow: Longest</option>
+                  </select>
                   <button
                     type="button"
                     onClick={() => onChangeTab('follow_through')}
@@ -795,6 +850,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
 
                             <div className="flex items-center gap-1.5 flex-wrap text-xs sm:text-xs text-tan-600">
                               <span>{stageLabel(client.stage)}</span>
+                              <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                               {client.locations.length > 0 && (
                                 <>
                                   <span className="text-tan-300" aria-hidden="true">·</span>
@@ -977,6 +1033,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                                   <span className="text-tan-600 tabular-nums text-xs font-medium">
                                     {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
                                   </span>
+                                  <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                                 </div>
                                 <p className="text-sm sm:text-xs text-olive-800 leading-snug">
                                   {client.nextFollowUpNote || 'Scheduled follow-up past due'}
@@ -1087,6 +1144,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                                   <span className="text-tan-500 tabular-nums text-xs">
                                     {formatTimeAgo(client.createdAt)}
                                   </span>
+                                  <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                                 </div>
                                 <p className="text-sm sm:text-xs text-tan-600 leading-snug">
                                   {client.nextFollowUpNote || client.criteriaNotes}
@@ -1160,6 +1218,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                                   <span className="text-tan-600 tabular-nums text-xs font-medium">
                                     {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
                                   </span>
+                                  <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                                 </div>
                                 <p className="text-sm sm:text-xs text-olive-800 leading-snug">
                                   {client.nextFollowUpNote || 'Regular check-in'}

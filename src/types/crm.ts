@@ -208,6 +208,19 @@ export interface SellerPropertyInfo {
   cmaComps?: SellerCmaComp[];
 }
 
+export const EXPECTED_ESCROW_TIMELINE_VALUES = [
+  '0_14_days',
+  '15_30_days',
+  '31_60_days',
+  '61_90_days',
+  '91_120_days',
+  '121_plus_days',
+  'undetermined',
+  'on_hold',
+] as const;
+
+export type ExpectedEscrowTimeline = (typeof EXPECTED_ESCROW_TIMELINE_VALUES)[number];
+
 export interface Client {
   id: string;
   // Primary Client
@@ -226,6 +239,7 @@ export interface Client {
   type: ClientType;
   stage: ClientStage;
   priority: Priority;
+  expectedEscrowTimeline?: ExpectedEscrowTimeline;
   source: LeadSource;
   targetPriceMin: number;
   targetPriceMax: number;

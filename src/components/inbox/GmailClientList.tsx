@@ -1,7 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { Client, Priority, formatClientDisplayName } from '../../types/crm';
+import { Client, ExpectedEscrowTimeline, Priority, formatClientDisplayName } from '../../types/crm';
 import { GmailFolderId } from './GmailSidebar';
+import { EscrowTimelineBadge } from '../common/EscrowTimelineControls';
+import {
+  EXPECTED_ESCROW_TIMELINE_OPTIONS,
+  compareEscrowTimelines,
+} from '../../utils/escrowTimeline';
 import {
   Star,
   Phone,
@@ -55,7 +60,12 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
   } = useCrm();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [sortBy, setSortBy] = useState<'urgency' | 'heat' | 'name' | 'value' | 'date'>('urgency');
+  const [sortBy, setSortBy] = useState<
+    'urgency' | 'heat' | 'escrow_asc' | 'escrow_desc' | 'name' | 'value' | 'date'
+  >('urgency');
+  const [escrowFilter, setEscrowFilter] = useState<
+    'all' | 'unassigned' | ExpectedEscrowTimeline
+  >('all');
   const [hoveredClientId, setHoveredClientId] = useState<string | null>(null);
   const [snoozeMenuClientId, setSnoozeMenuClientId] = useState<string | null>(null);
 
@@ -134,6 +144,14 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
     return folderClients.filter((c) => {
       if (priorityFilter !== 'all' && c.priority !== priorityFilter) return false;
       if (typeFilter !== 'all' && c.type !== typeFilter) return false;
+      if (escrowFilter === 'unassigned' && c.expectedEscrowTimeline) return false;
+      if (
+        escrowFilter !== 'all' &&
+        escrowFilter !== 'unassigned' &&
+        c.expectedEscrowTimeline !== escrowFilter
+      ) {
+        return false;
+      }
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -163,7 +181,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
 
       return true;
     });
-  }, [folderClients, priorityFilter, typeFilter, searchQuery]);
+  }, [folderClients, priorityFilter, typeFilter, escrowFilter, searchQuery]);
 
   // 3. Sort
   const sortedClients = useMemo(() => {
@@ -179,6 +197,15 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
         if (heatA.level === 'closed' && heatB.level !== 'closed') return 1;
         if (heatB.level === 'closed' && heatA.level !== 'closed') return -1;
         if (heatB.daysIdle !== heatA.daysIdle) return heatB.daysIdle - heatA.daysIdle;
+        return a.nextFollowUpDate.localeCompare(b.nextFollowUpDate);
+      }
+      if (sortBy === 'escrow_asc' || sortBy === 'escrow_desc') {
+        const cmp = compareEscrowTimelines(
+          a.expectedEscrowTimeline,
+          b.expectedEscrowTimeline,
+          sortBy === 'escrow_asc' ? 'asc' : 'desc'
+        );
+        if (cmp !== 0) return cmp;
         return a.nextFollowUpDate.localeCompare(b.nextFollowUpDate);
       }
       if (sortBy === 'name') {
@@ -431,6 +458,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
                   <span className="font-semibold text-olive-900 tabular-nums">
                     {sellerMarketLabel}
                   </span>
+                  <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                   {renderHeatIndicator(client)}
                   {propertyCount > 0 && (
                     <>
@@ -556,6 +584,8 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
             <span className="text-[11px] text-tan-600 shrink-0 font-medium">
               {client.stage.replace('_', ' ')}
             </span>
+
+            <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
 
             {renderHeatIndicator(client)}
 
@@ -765,12 +795,30 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
           )}
 
           <select
+            value={escrowFilter}
+            onChange={(e) => setEscrowFilter(e.target.value as any)}
+            aria-label="Filter by expected escrow timeline"
+            className="bg-transparent border-0 text-sm md:text-xs font-medium text-tan-600 focus:outline-none cursor-pointer min-h-[40px] md:min-h-0 max-w-[140px]"
+          >
+            <option value="all">Escrow: All</option>
+            {EXPECTED_ESCROW_TIMELINE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+            <option value="unassigned">Not Set</option>
+          </select>
+
+          <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
+            aria-label="Sort clients"
             className="bg-transparent border-0 text-sm md:text-xs font-medium text-tan-600 focus:outline-none cursor-pointer min-h-[40px] md:min-h-0"
           >
             <option value="urgency">Sort: Urgency</option>
             <option value="heat">Sort: Client Heat (Coldest)</option>
+            <option value="escrow_asc">Sort: Escrow (Soonest)</option>
+            <option value="escrow_desc">Sort: Escrow (Longest)</option>
             <option value="date">Sort: Next Due</option>
             <option value="value">Sort: Budget</option>
             <option value="name">Sort: Name (A-Z)</option>

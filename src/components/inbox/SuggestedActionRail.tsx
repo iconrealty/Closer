@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { Client, formatClientDisplayName } from '../../types/crm';
+import { EscrowTimelineBadge } from '../common/EscrowTimelineControls';
 import {
   AlertCircle,
   CheckCircle2,
@@ -205,9 +206,12 @@ export const SuggestedActionRail: React.FC<SuggestedActionRailProps> = ({
                         <span className="font-semibold text-olive-900 truncate block">
                           {displayName}
                         </span>
-                        <p className="text-[11px] text-olive-800 tabular-nums font-semibold truncate mt-0.5">
-                          {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <p className="text-[11px] text-olive-800 tabular-nums font-semibold truncate">
+                            {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
+                          </p>
+                          <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
+                        </div>
                       </div>
 
                       <span
@@ -353,6 +357,12 @@ export const SuggestedActionRail: React.FC<SuggestedActionRailProps> = ({
                             Today
                           </span>
                         </div>
+
+                        {client.expectedEscrowTimeline && (
+                          <div className="mt-1">
+                            <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
+                          </div>
+                        )}
 
                         <p className="text-[11px] text-tan-600 mt-0.5 leading-snug">
                           {client.nextFollowUpNote || 'Follow-up scheduled'}

@@ -117,6 +117,20 @@
           "enum": ["hot", "warm", "cold"],
           "description": "Follow-up priority."
         },
+        "expectedEscrowTimeline": {
+          "type": "string",
+          "enum": [
+            "0_14_days",
+            "15_30_days",
+            "31_60_days",
+            "61_90_days",
+            "91_120_days",
+            "121_plus_days",
+            "undetermined",
+            "on_hold"
+          ],
+          "description": "Agent-assessed forecast for when the client is expected to enter escrow."
+        },
         "source": {
           "type": "string",
           "enum": ["Tiktok", "IG", "Self", "Zillow", "Facebook", "Other"],

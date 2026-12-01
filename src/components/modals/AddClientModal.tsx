@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { ClientType, ClientStage, Priority, LeadSource, LEAD_SOURCE_OPTIONS, SecondaryContact } from '../../types/crm';
+import { ClientType, ClientStage, ExpectedEscrowTimeline, Priority, LeadSource, LEAD_SOURCE_OPTIONS, SecondaryContact } from '../../types/crm';
 import { BudgetRangeSlider } from '../common/BudgetRangeSlider';
+import { EscrowTimelineDropdown } from '../common/EscrowTimelineControls';
 import { X, UserPlus, Users, Trash2 } from 'lucide-react';
 
 interface AddClientModalProps {
@@ -30,6 +31,9 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
   const [type, setType] = useState<ClientType>('buyer');
   const [stage, setStage] = useState<ClientStage>('new_lead');
   const [priority, setPriority] = useState<Priority>('hot');
+  const [expectedEscrowTimeline, setExpectedEscrowTimeline] = useState<
+    ExpectedEscrowTimeline | undefined
+  >(undefined);
   const [source, setSource] = useState<LeadSource>('Self');
   const [targetPriceMin, setTargetPriceMin] = useState<number>(400000);
   const [targetPriceMax, setTargetPriceMax] = useState<number>(600000);
@@ -125,6 +129,7 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
       type,
       stage,
       priority,
+      expectedEscrowTimeline,
       source,
       targetPriceMin: safeMin,
       targetPriceMax: safeMax,
@@ -404,6 +409,17 @@ export const AddClientModal: React.FC<AddClientModalProps> = ({ onClose, onClien
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="mt-3 sm:max-w-xs">
+              <label className="block text-olive-900 mb-1.5 sm:mb-1 font-semibold">
+                Expected Escrow Timeline
+              </label>
+              <EscrowTimelineDropdown
+                value={expectedEscrowTimeline}
+                onChange={setExpectedEscrowTimeline}
+                placeholder="Select timeline (optional)"
+              />
             </div>
           </div>
 

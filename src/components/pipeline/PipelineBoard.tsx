@@ -1,7 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { Client, ClientStage } from '../../types/crm';
+import { Client, ClientStage, ExpectedEscrowTimeline } from '../../types/crm';
 import { Avatar } from '../common/Avatar';
+import { EscrowTimelineBadge } from '../common/EscrowTimelineControls';
+import {
+  EXPECTED_ESCROW_TIMELINE_OPTIONS,
+  compareEscrowTimelines,
+} from '../../utils/escrowTimeline';
 import { formatCurrency, getRelativeDaysLabel } from '../../utils/formatters';
 import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 
@@ -20,8 +25,18 @@ const STAGES: { key: ClientStage; label: string; desc: string }[] = [
 
 export const PipelineBoard: React.FC<PipelineBoardProps> = ({ onOpenClient }) => {
   const { clients, updateStage, searchQuery, stats } = useCrm();
+  const [escrowFilter, setEscrowFilter] = useState<'all' | 'unassigned' | ExpectedEscrowTimeline>('all');
+  const [escrowSort, setEscrowSort] = useState<'default' | 'escrow_asc' | 'escrow_desc'>('default');
 
   const filteredClients = clients.filter((c) => {
+    if (escrowFilter === 'unassigned' && c.expectedEscrowTimeline) return false;
+    if (
+      escrowFilter !== 'all' &&
+      escrowFilter !== 'unassigned' &&
+      c.expectedEscrowTimeline !== escrowFilter
+    ) {
+      return false;
+    }
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     const primaryName = `${c.firstName || ''} ${c.lastName || ''}`.toLowerCase();
@@ -70,20 +85,49 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ onOpenClient }) =>
           </p>
         </div>
 
-        {/* Pipeline & Commission Summary */}
-        <div className="flex items-center gap-3 bg-cream border border-tan-200 rounded-xl sm:rounded-lg p-3 sm:p-2.5 text-sm sm:text-xs self-stretch sm:self-auto justify-between sm:justify-start">
-          <div>
-            <span className="text-xs sm:text-[10px] font-semibold text-tan-500 uppercase tracking-wider block">Pipeline Volume</span>
-            <span className="font-bold text-olive-900 text-base sm:text-sm tabular-nums">
-              {formatCurrency(stats.totalPipelineValue)}
-            </span>
+        {/* Filter, Sort & Pipeline Summary */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 self-stretch sm:self-auto">
+          <div className="flex items-center gap-2 text-xs">
+            <select
+              value={escrowFilter}
+              onChange={(e) => setEscrowFilter(e.target.value as any)}
+              aria-label="Filter by expected escrow timeline"
+              className="flex-1 sm:flex-initial min-h-[38px] sm:min-h-0 bg-cream border border-tan-200 rounded-lg px-2.5 py-1.5 text-olive-900 text-xs focus:outline-none focus:border-olive-700"
+            >
+              <option value="all">Escrow: All</option>
+              {EXPECTED_ESCROW_TIMELINE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+              <option value="unassigned">Not Set</option>
+            </select>
+            <select
+              value={escrowSort}
+              onChange={(e) => setEscrowSort(e.target.value as any)}
+              aria-label="Sort pipeline cards"
+              className="flex-1 sm:flex-initial min-h-[38px] sm:min-h-0 bg-cream border border-tan-200 rounded-lg px-2.5 py-1.5 text-olive-900 text-xs focus:outline-none focus:border-olive-700"
+            >
+              <option value="default">Sort: Default</option>
+              <option value="escrow_asc">Escrow: Soonest</option>
+              <option value="escrow_desc">Escrow: Longest</option>
+            </select>
           </div>
-          <div className="h-8 sm:h-7 w-[1px] bg-tan-200" aria-hidden="true" />
-          <div>
-            <span className="text-xs sm:text-[10px] font-semibold text-olive-700 uppercase tracking-wider block">Est. Commission (2%)</span>
-            <span className="font-bold text-olive-700 text-base sm:text-sm tabular-nums">
-              {formatCurrency(stats.estimatedCommission)}
-            </span>
+
+          <div className="flex items-center gap-3 bg-cream border border-tan-200 rounded-xl sm:rounded-lg p-3 sm:p-2.5 text-sm sm:text-xs justify-between sm:justify-start">
+            <div>
+              <span className="text-xs sm:text-[10px] font-semibold text-tan-500 uppercase tracking-wider block">Pipeline Volume</span>
+              <span className="font-bold text-olive-900 text-base sm:text-sm tabular-nums">
+                {formatCurrency(stats.totalPipelineValue)}
+              </span>
+            </div>
+            <div className="h-8 sm:h-7 w-[1px] bg-tan-200" aria-hidden="true" />
+            <div>
+              <span className="text-xs sm:text-[10px] font-semibold text-olive-700 uppercase tracking-wider block">Est. Commission (2%)</span>
+              <span className="font-bold text-olive-700 text-base sm:text-sm tabular-nums">
+                {formatCurrency(stats.estimatedCommission)}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -91,7 +135,17 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ onOpenClient }) =>
       {/* Horizontal Kanban Columns */}
       <div className="flex gap-3.5 sm:gap-4 overflow-x-auto pb-4 scrollbar-thin">
         {STAGES.map((stage, stageIndex) => {
-          const stageClients = filteredClients.filter((c) => c.stage === stage.key);
+          const baseStageClients = filteredClients.filter((c) => c.stage === stage.key);
+          const stageClients =
+            escrowSort === 'default'
+              ? baseStageClients
+              : [...baseStageClients].sort((a, b) =>
+                  compareEscrowTimelines(
+                    a.expectedEscrowTimeline,
+                    b.expectedEscrowTimeline,
+                    escrowSort === 'escrow_asc' ? 'asc' : 'desc'
+                  )
+                );
           const stageVol = getStageVolume(stage.key);
           const stageEstCommission = stageVol * 0.02;
 
@@ -159,14 +213,15 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ onOpenClient }) =>
                           </span>
                         </div>
 
-                        {/* Follow-up Indicator */}
-                        <div className="flex items-center justify-between text-xs sm:text-[11px] pt-1.5 sm:pt-1 border-t border-tan-100 text-tan-600">
+                        {/* Follow-up & Escrow Timeline Indicator */}
+                        <div className="flex items-center justify-between gap-1.5 text-xs sm:text-[11px] pt-1.5 sm:pt-1 border-t border-tan-100 text-tan-600">
                           <div className="flex items-center gap-1.5 truncate">
                             <Clock className={`w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0 ${rel.isOverdue ? 'text-rust-600' : 'text-tan-400'}`} />
                             <span className={`tabular-nums ${rel.isOverdue ? 'text-rust-600 font-semibold' : ''}`}>
                               {rel.label}
                             </span>
                           </div>
+                          <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                         </div>
 
                         {/* Location / Criteria snippet */}

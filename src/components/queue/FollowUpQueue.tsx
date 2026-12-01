@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { Client } from '../../types/crm';
 import { Avatar } from '../common/Avatar';
+import { EscrowTimelineBadge } from '../common/EscrowTimelineControls';
 import { formatCurrency, formatPriceRange, getRelativeDaysLabel, formatTimeAgo, formatDate } from '../../utils/formatters';
 import { Phone, MessageSquare, Mail, CheckCircle2, Clock, Calendar, ArrowRight, UserPlus, Flame, Home } from 'lucide-react';
 
@@ -147,6 +148,7 @@ export const FollowUpQueue: React.FC<FollowUpQueueProps> = ({ onOpenClient, onOp
                       <span className="text-xs text-tan-500 tabular-nums">
                         Received {formatTimeAgo(lead.createdAt)}
                       </span>
+                      <EscrowTimelineBadge timeline={lead.expectedEscrowTimeline} size="xs" />
                     </div>
 
                     <div className="text-xs text-tan-600 flex items-center gap-2 flex-wrap">
@@ -239,6 +241,7 @@ export const FollowUpQueue: React.FC<FollowUpQueueProps> = ({ onOpenClient, onOp
                         <span className="text-olive-900 font-medium tabular-nums">
                           {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
                         </span>
+                        <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                         {client.sentProperties && client.sentProperties.length > 0 && (
                           <>
                             <span className="text-tan-300" aria-hidden="true">·</span>
@@ -412,6 +415,7 @@ export const FollowUpQueue: React.FC<FollowUpQueueProps> = ({ onOpenClient, onOp
                       <span className="text-olive-900 font-medium tabular-nums">
                         {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
                       </span>
+                      <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                       {client.sentProperties && client.sentProperties.length > 0 && (
                         <>
                           <span className="text-tan-300" aria-hidden="true">·</span>

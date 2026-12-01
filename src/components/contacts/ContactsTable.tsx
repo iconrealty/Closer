@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { Client, ClientType, ClientStage } from '../../types/crm';
+import { Client, ClientType, ClientStage, ExpectedEscrowTimeline } from '../../types/crm';
 import { Avatar } from '../common/Avatar';
+import { EscrowTimelineBadge } from '../common/EscrowTimelineControls';
+import {
+  EXPECTED_ESCROW_TIMELINE_OPTIONS,
+  compareEscrowTimelines,
+} from '../../utils/escrowTimeline';
 import { formatCurrency, formatPriceRange, getRelativeDaysLabel, formatTimeAgo, formatDate } from '../../utils/formatters';
 import { Phone, MessageSquare, Mail, ArrowUpDown, Filter, Users, Home } from 'lucide-react';
 
@@ -10,13 +15,14 @@ interface ContactsTableProps {
   onOpenCompose: (client: Client, mode: 'sms' | 'email') => void;
 }
 
-type SortField = 'followUp' | 'price' | 'lastContact' | 'lastName' | 'firstName';
+type SortField = 'followUp' | 'price' | 'lastContact' | 'lastName' | 'firstName' | 'escrowTimeline';
 
 export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOpenCompose }) => {
   const { clients, searchQuery, logActivity } = useCrm();
 
   const [typeFilter, setTypeFilter] = useState<'all' | ClientType>('all');
   const [stageFilter, setStageFilter] = useState<'all' | ClientStage>('all');
+  const [escrowFilter, setEscrowFilter] = useState<'all' | 'unassigned' | ExpectedEscrowTimeline>('all');
   const [sortField, setSortField] = useState<SortField>('followUp');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
 
@@ -24,6 +30,14 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
   const filtered = clients.filter((c) => {
     if (typeFilter !== 'all' && c.type !== typeFilter) return false;
     if (stageFilter !== 'all' && c.stage !== stageFilter) return false;
+    if (escrowFilter === 'unassigned' && c.expectedEscrowTimeline) return false;
+    if (
+      escrowFilter !== 'all' &&
+      escrowFilter !== 'unassigned' &&
+      c.expectedEscrowTimeline !== escrowFilter
+    ) {
+      return false;
+    }
     if (!searchQuery.trim()) return true;
 
     const q = searchQuery.toLowerCase();
@@ -62,6 +76,12 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
       const firstA = (a.firstName || a.name).toLowerCase();
       const firstB = (b.firstName || b.name).toLowerCase();
       comparison = firstA.localeCompare(firstB);
+    } else if (sortField === 'escrowTimeline') {
+      return compareEscrowTimelines(
+        a.expectedEscrowTimeline,
+        b.expectedEscrowTimeline,
+        sortAsc ? 'asc' : 'desc'
+      );
     }
     return sortAsc ? comparison : -comparison;
   });
@@ -134,11 +154,12 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-sm sm:text-xs text-tan-600">
+          <div className="flex items-center gap-2 text-sm sm:text-xs text-tan-600 flex-wrap">
             <Filter className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-tan-400 shrink-0" />
             <select
               value={stageFilter}
               onChange={(e) => setStageFilter(e.target.value as any)}
+              aria-label="Filter by stage"
               className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 bg-cream border border-tan-200 rounded-xl sm:rounded px-3 sm:px-2.5 py-2 sm:py-1.5 text-olive-900 text-base sm:text-xs focus:outline-none focus:border-olive-700"
             >
               <option value="all">All Stages</option>
@@ -148,6 +169,20 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
               <option value="under_contract">Under Contract</option>
               <option value="closed">Closed Deal</option>
               <option value="long_term_nurture">Long Term Nurture</option>
+            </select>
+            <select
+              value={escrowFilter}
+              onChange={(e) => setEscrowFilter(e.target.value as any)}
+              aria-label="Filter by expected escrow timeline"
+              className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 bg-cream border border-tan-200 rounded-xl sm:rounded px-3 sm:px-2.5 py-2 sm:py-1.5 text-olive-900 text-base sm:text-xs focus:outline-none focus:border-olive-700"
+            >
+              <option value="all">All Escrow Timelines</option>
+              {EXPECTED_ESCROW_TIMELINE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+              <option value="unassigned">Not Set</option>
             </select>
           </div>
         </div>
@@ -199,14 +234,15 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                 </div>
 
                 <div className="flex items-center justify-between gap-2 text-xs pt-2 border-t border-tan-100">
-                  <div className="flex items-center gap-2 text-tan-600">
+                  <div className="flex items-center gap-2 flex-wrap text-tan-600">
                     <span className="font-semibold text-olive-900 capitalize">
                       {client.stage.replace(/_/g, ' ')}
                     </span>
                     <span className="text-tan-300">·</span>
                     <span className="capitalize">{client.type.replace('_', ' ')}</span>
+                    <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
                   </div>
-                  <span className="text-sm font-bold text-olive-900 tabular-nums">
+                  <span className="text-sm font-bold text-olive-900 tabular-nums shrink-0">
                     {formatPriceRange(client.targetPriceMin, client.targetPriceMax)}
                   </span>
                 </div>
@@ -274,6 +310,15 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                 <th className="py-3 px-3 font-semibold">Type</th>
                 <th className="py-3 px-3 font-semibold">Stage</th>
                 <th
+                  onClick={() => toggleSort('escrowTimeline')}
+                  className="py-3 px-3 font-semibold hover:text-olive-900 cursor-pointer whitespace-nowrap"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span>Escrow Timeline</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+                <th
                   onClick={() => toggleSort('price')}
                   className="py-3 px-3 font-semibold text-right hover:text-olive-900 cursor-pointer"
                 >
@@ -306,7 +351,7 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
             <tbody className="divide-y divide-tan-100">
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-tan-500">
+                  <td colSpan={9} className="py-8 text-center text-tan-500">
                     {clients.length === 0
                       ? 'No clients in your account yet. Click Add Client to add your first client.'
                       : 'No clients match the selected filters.'}
@@ -378,6 +423,15 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                             <Home className="w-2.5 h-2.5" />
                             <span>{client.sentProperties.length} to show</span>
                           </span>
+                        )}
+                      </td>
+
+                      {/* Expected Escrow Timeline */}
+                      <td className="py-2.5 px-3">
+                        {client.expectedEscrowTimeline ? (
+                          <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
+                        ) : (
+                          <span className="text-[11px] text-tan-300">—</span>
                         )}
                       </td>
 

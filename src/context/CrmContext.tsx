@@ -12,6 +12,10 @@ import {
   SentPropertyStatus,
   normalizeLeadSource,
 } from '../types/crm';
+import {
+  getEscrowTimelineMeta,
+  isValidExpectedEscrowTimeline,
+} from '../utils/escrowTimeline';
 import { activeDatabaseId, auth, db } from '../lib/firebaseAuth';
 import {
   batchImportClientsInFirestore,
@@ -166,6 +170,9 @@ function readCachedClients(storageKey: string): Client[] {
             c.isUnread = c.stage === 'new_lead';
           }
           c.source = normalizeLeadSource(c.source);
+          c.expectedEscrowTimeline = isValidExpectedEscrowTimeline(c.expectedEscrowTimeline)
+            ? c.expectedEscrowTimeline
+            : undefined;
           return c as Client;
         });
       }
@@ -1332,6 +1339,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       'Type',
       'Stage',
       'Priority',
+      'Expected Escrow Timeline',
       'Budget Min',
       'Budget Max',
       'Locations',
@@ -1353,6 +1361,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       `"${c.type}"`,
       `"${c.stage}"`,
       `"${c.priority}"`,
+      `"${getEscrowTimelineMeta(c.expectedEscrowTimeline)?.label || ''}"`,
       c.targetPriceMin,
       c.targetPriceMax,
       `"${c.locations.join(', ')}"`,
@@ -1391,6 +1400,9 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
               : `c-${Date.now()}-${idx}`;
           c.name = formatClientDisplayName(c);
           c.source = normalizeLeadSource(c.source);
+          c.expectedEscrowTimeline = isValidExpectedEscrowTimeline(c.expectedEscrowTimeline)
+            ? c.expectedEscrowTimeline
+            : undefined;
           c.locations = Array.isArray(c.locations) ? c.locations : [];
           c.activity = Array.isArray(c.activity) ? c.activity : [];
           c.tags = Array.isArray(c.tags) ? c.tags : [];

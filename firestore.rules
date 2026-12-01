@@ -72,7 +72,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'ownerId', 'firstName', 'lastName', 'name', 'phone', 'email',
           'hasSecondaryContact', 'secondaryContact',
-          'type', 'stage', 'priority', 'source', 'targetPriceMin', 'targetPriceMax',
+          'type', 'stage', 'priority', 'expectedEscrowTimeline', 'source', 'targetPriceMin', 'targetPriceMax',
           'locations', 'primaryLocation', 'propertyTypes', 'bedsMin', 'bathsMin',
           'minSqft', 'stories', 'garageSpaces', 'mustHaves', 'timeframe',
           'preApprovalAmount', 'criteriaNotes', 'preApproved', 'lenderName',
@@ -90,6 +90,13 @@ service cloud.firestore {
         data.type in ['buyer', 'seller', 'buyer_seller', 'investor'] &&
         data.stage in ['new_lead', 'contacted', 'active_showing', 'under_contract', 'closed', 'long_term_nurture'] &&
         data.priority in ['hot', 'warm', 'cold'] &&
+        (!('expectedEscrowTimeline' in data) || (
+          data.expectedEscrowTimeline is string &&
+          data.expectedEscrowTimeline in [
+            '0_14_days', '15_30_days', '31_60_days', '61_90_days',
+            '91_120_days', '121_plus_days', 'undetermined', 'on_hold'
+          ]
+        )) &&
         data.source in ['Tiktok', 'IG', 'Self', 'Zillow', 'Facebook', 'Other'] &&
         (data.targetPriceMin is int || data.targetPriceMin is float) &&
         (data.targetPriceMax is int || data.targetPriceMax is float) &&
@@ -258,7 +265,7 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'firstName', 'lastName', 'name', 'phone', 'email',
           'hasSecondaryContact', 'secondaryContact',
-          'type', 'stage', 'priority', 'source',
+          'type', 'stage', 'priority', 'expectedEscrowTimeline', 'source',
           'targetPriceMin', 'targetPriceMax', 'locations', 'primaryLocation',
           'propertyTypes', 'bedsMin', 'bathsMin', 'minSqft', 'stories',
           'garageSpaces', 'mustHaves', 'timeframe', 'preApprovalAmount',

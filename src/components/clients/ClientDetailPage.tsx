@@ -4,6 +4,7 @@ import {
   Client,
   ClientStage,
   ClientType,
+  ExpectedEscrowTimeline,
   LeadSource,
   LEAD_SOURCE_OPTIONS,
   normalizeLeadSource,
@@ -12,6 +13,11 @@ import {
   SentProperty,
   formatClientDisplayName,
 } from '../../types/crm';
+import {
+  EscrowTimelineDropdown,
+  EscrowTimelineMarker,
+} from '../common/EscrowTimelineControls';
+import { getEscrowTimelineMeta } from '../../utils/escrowTimeline';
 import { SentPropertiesManager } from '../properties/SentPropertiesManager';
 import { ClientCriteriaTab } from '../properties/ClientCriteriaTab';
 import { SellerPropertyTab } from '../properties/SellerPropertyTab';
@@ -514,26 +520,33 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                   </span>
                 </div>
 
-                {/* Title + Priority Star */}
-                <div className="flex items-center gap-2 min-w-0 mt-1 mb-2">
+                {/* Title + Priority Star OR Color-Coded Escrow Timeline Marker */}
+                <div className="flex items-center flex-wrap gap-2 min-w-0 mt-1 mb-2">
                   <h1 className="font-display text-2xl sm:text-[27px] leading-tight font-semibold tracking-[-0.03em] text-[#2A484B] truncate">
                     {formatClientDisplayName(client)}
                   </h1>
-                  <button
-                    type="button"
-                    onClick={handleTogglePriority}
-                    title={isHot ? 'Hot priority' : 'Standard priority'}
-                    aria-label={isHot ? 'Hot priority' : 'Standard priority'}
-                    className="p-1 text-[#5E6E66]/50 hover:text-amber-600 transition-colors cursor-pointer shrink-0"
-                  >
-                    <Star
-                      className={`w-4 h-4 ${
-                        isHot
-                          ? 'fill-amber-500 text-amber-500'
-                          : 'text-[#5E6E66]/45'
-                      }`}
+                  {getEscrowTimelineMeta(client.expectedEscrowTimeline) ? (
+                    <EscrowTimelineMarker
+                      timeline={client.expectedEscrowTimeline}
+                      size="md"
                     />
-                  </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleTogglePriority}
+                      title={isHot ? 'Hot priority' : 'Standard priority'}
+                      aria-label={isHot ? 'Hot priority' : 'Standard priority'}
+                      className="p-1 text-[#5E6E66]/50 hover:text-amber-600 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Star
+                        className={`w-4 h-4 ${
+                          isHot
+                            ? 'fill-amber-500 text-amber-500'
+                            : 'text-[#5E6E66]/45'
+                        }`}
+                      />
+                    </button>
+                  )}
                 </div>
 
                 {/* Direct Clickable Email & Phone (.profile-subline) */}
@@ -596,29 +609,57 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               </div>
             </div>
 
-            {/* Right Column: WHERE THINGS STAND Stage Selector (.profile-stage) */}
-            <div className="sm:w-48 shrink-0 pt-2 sm:pt-0 border-t border-olive-200/60 sm:border-t-0">
-              <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#66756B] mb-1.5">
-                Where things stand
-              </label>
-              <select
-                value={client.stage}
-                onChange={async (e) => {
-                  const result = await updateStage(client.id, e.target.value as ClientStage);
-                  if (!result.ok) {
-                    showToast(result.error || 'Unable to update stage.', true);
-                  }
-                }}
-                aria-label="Client stage"
-                className="w-full min-h-[38px] sm:min-h-0 text-xs bg-[#F8F8F1] border border-[#D5DDD2] hover:border-[#355459]/40 rounded-md px-3 py-2 text-[#385453] font-semibold cursor-pointer focus:outline-none focus:border-olive-700"
-              >
-                <option value="new_lead">New Lead</option>
-                <option value="contacted">Contacted</option>
-                <option value="active_showing">Active Showing</option>
-                <option value="under_contract">Under Contract</option>
-                <option value="long_term_nurture">Nurture</option>
-                <option value="closed">Closed Deal</option>
-              </select>
+            {/* Right Column: WHERE THINGS STAND & EXPECTED ESCROW TIMELINE */}
+            <div className="sm:w-56 shrink-0 pt-2 sm:pt-0 border-t border-olive-200/60 sm:border-t-0 space-y-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#66756B] mb-1.5">
+                  Where things stand
+                </label>
+                <select
+                  value={client.stage}
+                  onChange={async (e) => {
+                    const result = await updateStage(client.id, e.target.value as ClientStage);
+                    if (!result.ok) {
+                      showToast(result.error || 'Unable to update stage.', true);
+                    }
+                  }}
+                  aria-label="Client stage"
+                  className="w-full min-h-[38px] sm:min-h-0 text-xs bg-[#F8F8F1] border border-[#D5DDD2] hover:border-[#355459]/40 rounded-md px-3 py-2 text-[#385453] font-semibold cursor-pointer focus:outline-none focus:border-olive-700"
+                >
+                  <option value="new_lead">New Lead</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="active_showing">Active Showing</option>
+                  <option value="under_contract">Under Contract</option>
+                  <option value="long_term_nurture">Nurture</option>
+                  <option value="closed">Closed Deal</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#66756B] mb-1.5">
+                  Expected Escrow Timeline
+                </label>
+                <EscrowTimelineDropdown
+                  value={client.expectedEscrowTimeline}
+                  align="right"
+                  placeholder="Select timeline..."
+                  onChange={async (nextTimeline: ExpectedEscrowTimeline | undefined) => {
+                    const result = await updateClient(client.id, {
+                      expectedEscrowTimeline: nextTimeline,
+                    });
+                    if (!result.ok) {
+                      showToast(result.error || 'Unable to update expected escrow timeline.', true);
+                      return;
+                    }
+                    const label = getEscrowTimelineMeta(nextTimeline)?.label;
+                    showToast(
+                      label
+                        ? `Expected escrow timeline set to ${label}`
+                        : 'Expected escrow timeline cleared'
+                    );
+                  }}
+                />
+              </div>
             </div>
           </div>
         </header>

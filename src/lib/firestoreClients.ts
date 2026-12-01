@@ -23,6 +23,7 @@ import {
   Client,
   ClientStage,
   ClientType,
+  ExpectedEscrowTimeline,
   Priority,
   SellerCmaComp,
   SellerPropertyInfo,
@@ -31,6 +32,7 @@ import {
   formatClientDisplayName,
   normalizeLeadSource,
 } from '../types/crm';
+import { isValidExpectedEscrowTimeline } from '../utils/escrowTimeline';
 
 const VALID_TYPES: readonly ClientType[] = ['buyer', 'seller', 'buyer_seller', 'investor'];
 const VALID_STAGES: readonly ClientStage[] = [
@@ -469,6 +471,9 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
     tags: clampStringArray(client.tags, 30),
   };
 
+  if (isValidExpectedEscrowTimeline(client.expectedEscrowTimeline)) {
+    payload.expectedEscrowTimeline = client.expectedEscrowTimeline;
+  }
   if (client.hasSecondaryContact !== undefined) {
     payload.hasSecondaryContact = Boolean(client.hasSecondaryContact);
   }
@@ -570,6 +575,9 @@ export function fromFirestoreClient(data: Record<string, unknown>): Client {
     priority: VALID_PRIORITIES.includes(data.priority as Priority)
       ? (data.priority as Priority)
       : 'warm',
+    expectedEscrowTimeline: isValidExpectedEscrowTimeline(data.expectedEscrowTimeline)
+      ? (data.expectedEscrowTimeline as ExpectedEscrowTimeline)
+      : undefined,
     source: normalizeLeadSource(typeof data.source === 'string' ? data.source : undefined),
     targetPriceMin: typeof data.targetPriceMin === 'number' ? data.targetPriceMin : 0,
     targetPriceMax: typeof data.targetPriceMax === 'number' ? data.targetPriceMax : 0,
@@ -753,6 +761,7 @@ const CLIENT_ALLOWED_KEYS = new Set([
   'type',
   'stage',
   'priority',
+  'expectedEscrowTimeline',
   'source',
   'targetPriceMin',
   'targetPriceMax',
@@ -888,6 +897,12 @@ export function diagnoseClientRuleViolations(
   }
   if (typeof docData.priority !== 'string' || !VALID_PRIORITIES.includes(docData.priority as Priority)) {
     issues.push('priority:invalid');
+  }
+  if (
+    'expectedEscrowTimeline' in docData &&
+    !isValidExpectedEscrowTimeline(docData.expectedEscrowTimeline)
+  ) {
+    issues.push('expectedEscrowTimeline:invalid');
   }
   if (typeof docData.source !== 'string' || !VALID_LEAD_SOURCES.has(docData.source)) {
     issues.push('source:invalid');
@@ -1167,6 +1182,7 @@ export async function listUserSellerPdfClientIds(userId: string): Promise<string
 const CLIENT_OPTIONAL_KEYS = [
   'hasSecondaryContact',
   'secondaryContact',
+  'expectedEscrowTimeline',
   'primaryLocation',
   'propertyTypes',
   'bedsMin',
@@ -1192,6 +1208,8 @@ type ClientOptionalKey = (typeof CLIENT_OPTIONAL_KEYS)[number];
 function isValidExistingOptionalClientValue(key: ClientOptionalKey, val: unknown): boolean {
   if (val === null || val === undefined) return false;
   switch (key) {
+    case 'expectedEscrowTimeline':
+      return isValidExpectedEscrowTimeline(val);
     case 'hasSecondaryContact':
     case 'isUnread':
       return typeof val === 'boolean';
@@ -1378,7 +1396,8 @@ export async function updateClientInFirestore(
         fields[optKey] === undefined &&
         existingSnapData &&
         optKey in existingSnapData &&
-        !isValidExistingOptionalClientValue(optKey, existingSnapData[optKey])
+        (optKey === 'expectedEscrowTimeline' ||
+          !isValidExistingOptionalClientValue(optKey, existingSnapData[optKey]))
       ) {
         updatePayload[optKey] = deleteField();
       }

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { Client, ClientStage, ActivityType, SecondaryContact, SentProperty, formatClientDisplayName } from '../../types/crm';
+import { Client, ClientStage, ExpectedEscrowTimeline, ActivityType, SecondaryContact, SentProperty, formatClientDisplayName } from '../../types/crm';
+import { EscrowTimelineDropdown, EscrowTimelineMarker } from '../common/EscrowTimelineControls';
+import { getEscrowTimelineMeta } from '../../utils/escrowTimeline';
 import { SentPropertiesManager } from '../properties/SentPropertiesManager';
 import { ClientCriteriaTab } from '../properties/ClientCriteriaTab';
 import {
@@ -209,23 +211,27 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
 
         {/* 1. Minimalist Modal Header */}
         <div className="px-4 py-3.5 sm:p-4 border-b border-tan-200 bg-cream flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={handleTogglePriority}
-              className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 flex items-center justify-center text-tan-300 hover:text-olive-700 transition-colors cursor-pointer shrink-0"
-              title={isHot ? 'Hot priority' : 'Normal priority'}
-            >
-              <Star
-                className={`w-5 h-5 sm:w-4 sm:h-4 ${
-                  isHot ? 'fill-olive-700 text-olive-700' : 'text-tan-300'
-                }`}
-              />
-            </button>
-
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 flex-wrap">
             <h2 className="text-lg sm:text-base font-bold text-olive-900 truncate">
               {formatClientDisplayName(client)}
             </h2>
+
+            {getEscrowTimelineMeta(client.expectedEscrowTimeline) ? (
+              <EscrowTimelineMarker timeline={client.expectedEscrowTimeline} size="sm" />
+            ) : (
+              <button
+                type="button"
+                onClick={handleTogglePriority}
+                className="min-w-[32px] min-h-[32px] sm:min-w-0 sm:min-h-0 flex items-center justify-center text-tan-300 hover:text-olive-700 transition-colors cursor-pointer shrink-0"
+                title={isHot ? 'Hot priority' : 'Normal priority'}
+              >
+                <Star
+                  className={`w-5 h-5 sm:w-4 sm:h-4 ${
+                    isHot ? 'fill-olive-700 text-olive-700' : 'text-tan-300'
+                  }`}
+                />
+              </button>
+            )}
 
             <span className="text-tan-300 hidden sm:inline">·</span>
 
@@ -242,6 +248,25 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
               <option value="long_term_nurture">Nurture</option>
               <option value="closed">Closed Deal</option>
             </select>
+
+            <div className="hidden sm:block w-40">
+              <EscrowTimelineDropdown
+                compact
+                value={client.expectedEscrowTimeline}
+                placeholder="Escrow timeline..."
+                onChange={async (nextTimeline: ExpectedEscrowTimeline | undefined) => {
+                  const res = await updateClient(client.id, {
+                    expectedEscrowTimeline: nextTimeline,
+                  });
+                  if (!res.ok) {
+                    showToast(res.error || 'Could not update escrow timeline');
+                  } else {
+                    const lbl = getEscrowTimelineMeta(nextTimeline)?.label;
+                    showToast(lbl ? `Escrow timeline: ${lbl}` : 'Escrow timeline cleared');
+                  }
+                }}
+              />
+            </div>
 
             <span className="text-xs text-tan-500 capitalize hidden md:inline">
               ({client.type === 'buyer_seller' ? 'buyer/seller' : client.type})
@@ -298,19 +323,37 @@ export const ClientDetailModal: React.FC<ClientDetailModalProps> = ({
                 <span className="text-xs sm:text-xs truncate max-w-[200px] sm:max-w-none">{client.email}</span>
               </div>
 
-              {/* Mobile Stage Selector */}
-              <select
-                value={client.stage}
-                onChange={(e) => updateStage(client.id, e.target.value as ClientStage)}
-                className="sm:hidden text-xs bg-cream border border-tan-300 rounded-lg px-2 py-1 text-olive-900 font-semibold cursor-pointer focus:outline-none focus:border-olive-700 shrink-0"
-              >
-                <option value="new_lead">New Lead</option>
-                <option value="contacted">Contacted</option>
-                <option value="active_showing">Active Showing</option>
-                <option value="under_contract">Under Contract</option>
-                <option value="long_term_nurture">Nurture</option>
-                <option value="closed">Closed Deal</option>
-              </select>
+              {/* Mobile Stage & Escrow Timeline Selectors */}
+              <div className="sm:hidden flex items-center gap-1.5 shrink-0">
+                <select
+                  value={client.stage}
+                  onChange={(e) => updateStage(client.id, e.target.value as ClientStage)}
+                  className="text-xs bg-cream border border-tan-300 rounded-lg px-2 py-1 text-olive-900 font-semibold cursor-pointer focus:outline-none focus:border-olive-700 shrink-0"
+                >
+                  <option value="new_lead">New Lead</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="active_showing">Active Showing</option>
+                  <option value="under_contract">Under Contract</option>
+                  <option value="long_term_nurture">Nurture</option>
+                  <option value="closed">Closed Deal</option>
+                </select>
+                <div className="w-36">
+                  <EscrowTimelineDropdown
+                    compact
+                    align="right"
+                    value={client.expectedEscrowTimeline}
+                    placeholder="Escrow..."
+                    onChange={async (nextTimeline: ExpectedEscrowTimeline | undefined) => {
+                      const res = await updateClient(client.id, {
+                        expectedEscrowTimeline: nextTimeline,
+                      });
+                      if (!res.ok) {
+                        showToast(res.error || 'Could not update escrow timeline');
+                      }
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             {client.hasSecondaryContact && client.secondaryContact && (
