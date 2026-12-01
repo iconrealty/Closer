@@ -65,7 +65,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<
-    'all' | 'to_show' | 'showing_scheduled' | 'shown'
+    'all' | 'to_show' | 'sent' | 'showing_scheduled' | 'shown'
   >('all');
   const [deletingPropId, setDeletingPropId] = useState<string | null>(null);
 
@@ -313,6 +313,8 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
     switch (st) {
       case 'to_show':
         return { label: 'To Show', classes: 'bg-tan-50 text-olive-900 border-tan-300' };
+      case 'sent':
+        return { label: 'Sent', classes: 'bg-amber-50 text-amber-800 border-amber-200' };
       case 'showing_scheduled':
         return {
           label: 'Showing Scheduled',
@@ -330,7 +332,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
       case 'rejected':
         return { label: 'Passed / Rejected', classes: 'bg-tan-100 text-tan-500 border-tan-200' };
       default:
-        return { label: 'Sent', classes: 'bg-tan-50 text-tan-600 border-tan-200' };
+        return { label: 'Sent', classes: 'bg-amber-50 text-amber-800 border-amber-200' };
     }
   };
 
@@ -505,6 +507,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                 className="w-full min-h-[44px] sm:min-h-0 bg-cream border border-tan-300 rounded-xl sm:rounded-lg px-3 py-2.5 sm:px-2.5 sm:py-2 text-base sm:text-xs text-olive-900 font-medium focus:outline-none focus:border-olive-700"
               >
                 <option value="to_show">To Show</option>
+                <option value="sent">Sent</option>
                 <option value="showing_scheduled">Showing Scheduled</option>
                 <option value="shown">Shown / Toured</option>
                 <option value="interested">Client Interested</option>
@@ -588,6 +591,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
           [
             { id: 'all', label: 'All', count: sentList.length },
             { id: 'to_show', label: 'To Show', count: sentList.filter((p) => p.status === 'to_show').length },
+            { id: 'sent', label: 'Sent', count: sentList.filter((p) => p.status === 'sent').length },
             {
               id: 'showing_scheduled',
               label: 'Scheduled',
@@ -728,6 +732,7 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
                     className={`w-full sm:w-auto min-h-[42px] sm:min-h-0 text-sm sm:text-xs font-medium rounded-xl sm:rounded-lg px-3 py-2 sm:px-2.5 sm:py-1 border transition-colors focus:outline-none cursor-pointer shrink-0 self-start ${statusBadge.classes}`}
                   >
                     <option value="to_show">To Show</option>
+                    <option value="sent">Sent</option>
                     <option value="showing_scheduled">Showing Scheduled</option>
                     <option value="shown">Shown / Toured</option>
                     <option value="interested">Client Interested</option>

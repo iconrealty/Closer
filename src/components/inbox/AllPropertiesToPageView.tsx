@@ -84,10 +84,12 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
         >
           <option value="all">All Statuses</option>
           <option value="to_show">To Show</option>
+          <option value="sent">Sent</option>
           <option value="showing_scheduled">Showing Scheduled</option>
           <option value="shown">Shown</option>
           <option value="interested">Interested</option>
           <option value="offer_submitted">Offer Submitted</option>
+          <option value="rejected">Passed</option>
         </select>
 
         <select
@@ -157,6 +159,7 @@ export const AllPropertiesToPageView: React.FC<AllPropertiesToPageViewProps> = (
                       className="min-h-[40px] sm:min-h-0 text-sm sm:text-[11px] bg-tan-50 border border-tan-200 rounded-lg sm:rounded-md px-2.5 sm:px-2 py-1.5 sm:py-1 text-olive-900 cursor-pointer focus:outline-none focus:border-olive-700 shrink-0"
                     >
                       <option value="to_show">To Show</option>
+                      <option value="sent">Sent</option>
                       <option value="showing_scheduled">Scheduled</option>
                       <option value="shown">Shown</option>
                       <option value="interested">Interested</option>

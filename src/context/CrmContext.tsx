@@ -101,7 +101,7 @@ interface CrmContextType {
     clientId: string,
     propertyId: string,
     status: SentPropertyStatus
-  ) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
   deleteSentProperty: (clientId: string, propertyId: string) => void;
   updateLastContactedDate: (
     clientId: string,
@@ -205,6 +205,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const remoteClientsRef = useRef<Client[]>([]);
   const remoteSellerPropsRef = useRef<Record<string, SellerPropertyInfo>>({});
   const pendingClientCreatesRef = useRef<Record<string, Promise<void>>>({});
+  const pendingClientUpdatesRef = useRef<Record<string, Promise<unknown>>>({});
   const deletedClientIdsRef = useRef<Set<string>>(new Set());
   const recoveredOrphanIdsRef = useRef<Set<string>>(new Set());
   const hasLoadedClientsSnapshotRef = useRef<boolean>(false);
@@ -733,33 +734,49 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       };
     }
 
-    try {
-      const pendingCreate = pendingClientCreatesRef.current[id];
-      if (pendingCreate) {
-        await pendingCreate.catch(() => {});
-      }
-      const syncResult = await updateClientInFirestore(
-        updatedClient,
-        userId,
-        (nextId) => handleMigratedClientId(id, nextId)
-      );
-      if (syncResult?.migratedClientId && clientsRef.current.some((c) => c.id === id)) {
-        handleMigratedClientId(id, syncResult.migratedClientId);
-      }
-    } catch (err) {
-      console.error('Firestore update failed:', err);
-      const rawMsg = err instanceof Error ? err.message : String(err);
-      let cleanMsg = rawMsg;
+    const runSync = async (): Promise<{ ok: boolean; error?: string }> => {
       try {
-        const parsed = JSON.parse(rawMsg) as { error?: string };
-        if (parsed?.error) cleanMsg = parsed.error;
-      } catch {
-        // keep rawMsg
+        const pendingCreate = pendingClientCreatesRef.current[id];
+        if (pendingCreate) {
+          await pendingCreate.catch(() => {});
+        }
+        const latestClient =
+          clientsRef.current.find((c) => c.id === id) || updatedClient!;
+        const syncResult = await updateClientInFirestore(
+          latestClient,
+          userId,
+          (nextId) => handleMigratedClientId(id, nextId)
+        );
+        if (syncResult?.migratedClientId && clientsRef.current.some((c) => c.id === id)) {
+          handleMigratedClientId(id, syncResult.migratedClientId);
+        }
+        return { ok: true };
+      } catch (err) {
+        console.error('Firestore update failed:', err);
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        let cleanMsg = rawMsg;
+        try {
+          const parsed = JSON.parse(rawMsg) as { error?: string };
+          if (parsed?.error) cleanMsg = parsed.error;
+        } catch {
+          // keep rawMsg
+        }
+        return { ok: false, error: cleanMsg };
       }
-      return { ok: false, error: cleanMsg };
-    }
+    };
 
-    return { ok: true };
+    const previousUpdate = pendingClientUpdatesRef.current[id];
+    const chained = (previousUpdate ? previousUpdate.catch(() => {}) : Promise.resolve()).then(
+      runSync
+    );
+    pendingClientUpdatesRef.current[id] = chained;
+    try {
+      return await chained;
+    } finally {
+      if (pendingClientUpdatesRef.current[id] === chained) {
+        delete pendingClientUpdatesRef.current[id];
+      }
+    }
   };
 
   const addClient = (
@@ -1188,20 +1205,21 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     clientId: string,
     propertyId: string,
     status: SentPropertyStatus
-  ) => {
+  ): Promise<{ ok: boolean; error?: string }> => {
     const nowIso = new Date().toISOString();
-    applyAndSyncClientUpdate(clientId, (c) => {
+    return applyAndSyncClientUpdate(clientId, (c) => {
       if (!c.sentProperties) return c;
       const target = c.sentProperties.find((p) => p.id === propertyId);
+      if (!target || target.status === status) return c;
       const updatedProps = c.sentProperties.map((p) =>
         p.id === propertyId ? { ...p, status } : p
       );
       const actItem: ActivityLog = {
-        id: `act-${Date.now()}`,
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         timestamp: nowIso,
         type: 'note',
         summary: `Property status updated: ${status.replace('_', ' ')}`,
-        details: target ? `Address: ${target.address}` : undefined,
+        details: `Address: ${target.address}`,
       };
       return {
         ...c,

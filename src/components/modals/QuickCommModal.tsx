@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { Client, SentProperty } from '../../types/crm';
 import { X, Send, Copy, Check, MessageSquare, Mail, User, Home, Calendar, Phone } from 'lucide-react';
@@ -57,7 +57,8 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
   property,
   onClose,
 }) => {
-  const { logActivity, completeFollowUp } = useCrm();
+  const { logActivity, completeFollowUp, updateSentPropertyStatus } = useCrm();
+  const markedSentIdsRef = useRef<Set<string>>(new Set());
 
   const clientProperties = client.sentProperties || [];
   const initialProperty = property || clientProperties[0] || undefined;
@@ -169,8 +170,19 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
     }
   };
 
+  const markActivePropertySentIfNeeded = () => {
+    const shouldMark = Boolean(property) || smsOption !== 'custom';
+    if (!shouldMark || !activeProperty) return;
+    if (activeProperty.status === 'sent' || markedSentIdsRef.current.has(activeProperty.id)) {
+      return;
+    }
+    markedSentIdsRef.current.add(activeProperty.id);
+    void updateSentPropertyStatus(client.id, activeProperty.id, 'sent');
+  };
+
   const handleCopy = () => {
     navigator.clipboard.writeText(message);
+    markActivePropertySentIfNeeded();
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
@@ -179,7 +191,7 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
     const targetPhone = activeContact.phone || client.phone;
     const targetEmail = activeContact.email || client.email;
 
-    logActivity(
+    void logActivity(
       client.id,
       mode,
       `Sent ${mode.toUpperCase()} to ${activeContact.name} (${activeContact.relationship})`,
@@ -188,8 +200,10 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
     );
 
     if (autoCompleteFollowUp) {
-      completeFollowUp(client.id, `Sent ${mode.toUpperCase()}: ${message.slice(0, 45)}...`, 5);
+      void completeFollowUp(client.id, `Sent ${mode.toUpperCase()}: ${message.slice(0, 45)}...`, 5);
     }
+
+    markActivePropertySentIfNeeded();
 
     if (mode === 'sms') {
       const cleanPhone = targetPhone.replace(/[^0-9+]/g, '');
@@ -206,13 +220,14 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
 
   const handleCallAndLog = () => {
     const targetPhone = activeContact.phone || client.phone;
-    logActivity(
+    void logActivity(
       client.id,
       'call',
       `Call to ${activeContact.name} (${activeContact.relationship})`,
       undefined,
       'Completed'
     );
+    markActivePropertySentIfNeeded();
     window.location.href = `tel:${targetPhone.replace(/[^0-9+]/g, '')}`;
     onClose();
   };
@@ -458,7 +473,7 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
               className="w-full sm:w-auto min-h-[48px] sm:min-h-0 flex items-center justify-center gap-2 sm:gap-1.5 px-5 py-3 sm:px-4 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg transition-colors cursor-pointer"
             >
               <Send className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              <span>Launch & Log {mode.toUpperCase()}</span>
+              <span>{mode === 'sms' ? 'Text' : 'Email'}</span>
             </button>
           </div>
         </div>
