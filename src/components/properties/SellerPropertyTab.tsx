@@ -604,7 +604,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* CMA & PROPERTY PDF DRAG-AND-DROP UPLOAD */}
-      <PropertyPdfUploader clientId={client.id} />
+      <PropertyPdfUploader client={client} />
 
       {/* SECTION 1: SUBJECT PROPERTY ADDRESS */}
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">

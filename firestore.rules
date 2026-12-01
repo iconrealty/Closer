@@ -220,6 +220,44 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSellerPdfDoc(data, docId) {
+      return data.keys().hasAll([
+          'id', 'clientId', 'ownerId', 'name', 'size', 'mimeType',
+          'chunkCount', 'status', 'uploadedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'clientId', 'ownerId', 'name', 'size', 'mimeType',
+          'chunkCount', 'status', 'uploadedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == docId && isValidId(data.id) &&
+        data.clientId is string && isValidId(data.clientId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 255 &&
+        data.size is int && data.size >= 1 && data.size <= 15728640 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+        data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 40 &&
+        data.status in ['uploading', 'ready'] &&
+        data.uploadedAt is string && data.uploadedAt.size() >= 1 && data.uploadedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSellerPdfChunk(data, docId, chunkId) {
+      return data.keys().hasAll([
+          'docId', 'clientId', 'ownerId', 'index', 'data', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'docId', 'clientId', 'ownerId', 'index', 'data', 'createdAt'
+        ]) &&
+        isValidId(chunkId) &&
+        data.docId is string && data.docId == docId && isValidId(data.docId) &&
+        data.clientId is string && isValidId(data.clientId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.index is int && data.index >= 0 && data.index < 40 &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 700000 &&
+        data.createdAt is timestamp;
+    }
+
     // 4. Users Collection (Private Agent Profiles)
     match /users/{userId} {
       allow get: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
@@ -319,6 +357,54 @@ service cloud.firestore {
           ])
         );
       allow delete: if isVerifiedUser() && isValidId(clientId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 7. Seller PDF Documents & Chunked Binary Payloads (Strictly Owner-Scoped)
+    match /sellerPdfDocs/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(docId) &&
+        isValidSellerPdfDoc(incoming(), docId) &&
+        incoming().status == 'uploading' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/clients/$(incoming().clientId)) &&
+        get(/databases/$(database)/documents/clients/$(incoming().clientId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(docId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidSellerPdfDoc(incoming(), docId) &&
+        incoming().id == existing().id &&
+        incoming().clientId == existing().clientId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status == 'uploading' &&
+        incoming().status == 'ready' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(docId) && existing().ownerId == request.auth.uid;
+
+      match /chunks/{chunkId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(docId) &&
+          isValidId(chunkId) &&
+          (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(docId) &&
+          isValidId(chunkId) &&
+          isValidSellerPdfChunk(incoming(), docId, chunkId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/sellerPdfDocs/$(docId)) &&
+          get(/databases/$(database)/documents/sellerPdfDocs/$(docId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/sellerPdfDocs/$(docId)).data.clientId == incoming().clientId;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(docId) &&
+          isValidId(chunkId) &&
+          existing().ownerId == request.auth.uid;
+      }
     }
   }
 }

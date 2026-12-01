@@ -23,6 +23,7 @@ import {
   subscribeToUserSellerProperties,
   updateClientInFirestore,
 } from '../lib/firestoreClients';
+import { deleteClientPdfsFromCloud } from '../lib/firestorePdfs';
 
 const getStorageKey = (userId: string) => `closer_crm_clients_v1_${userId}`;
 const getMigratedKey = (userId: string) =>
@@ -505,6 +506,9 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
     );
     if (canSyncCloud) {
+      void deleteClientPdfsFromCloud(id, userId).catch((err) => {
+        console.error('Firestore PDF delete failed:', err);
+      });
       void deleteClientInFirestore(id).catch((err) => {
         console.error('Firestore delete failed:', err);
       });
@@ -813,6 +817,11 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       db && auth?.currentUser?.uid === userId && auth.currentUser.emailVerified
     );
     if (canSyncCloud && idsToDelete.length > 0) {
+      for (const cid of idsToDelete) {
+        void deleteClientPdfsFromCloud(cid, userId).catch((err) => {
+          console.error('Firestore PDF clear failed:', err);
+        });
+      }
       void clearUserClientsInFirestore(idsToDelete).catch((err) => {
         console.error('Firestore clear failed:', err);
       });

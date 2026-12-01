@@ -419,6 +419,131 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SellerPdfDoc": {
+      "title": "SellerPdfDoc",
+      "description": "Metadata for an uploaded CMA or property PDF document synced across devices for an authenticated agent.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique PDF document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Associated client document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning agent.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Original PDF filename.",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "size": {
+          "type": "number",
+          "description": "File size in bytes (max 15 MB)."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type (application/pdf).",
+          "maxLength": 80
+        },
+        "chunkCount": {
+          "type": "number",
+          "description": "Number of base64 chunks stored in the chunks subcollection."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["uploading", "ready"],
+          "description": "Upload completion state."
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when the PDF was uploaded.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when PDF metadata was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest metadata update."
+        }
+      },
+      "required": [
+        "id",
+        "clientId",
+        "ownerId",
+        "name",
+        "size",
+        "mimeType",
+        "chunkCount",
+        "status",
+        "uploadedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SellerPdfChunk": {
+      "title": "SellerPdfChunk",
+      "description": "Base64-encoded binary chunk belonging to a SellerPdfDoc.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "description": "Parent SellerPdfDoc ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Associated client document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning agent.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "index": {
+          "type": "number",
+          "description": "Zero-based chunk sequence index."
+        },
+        "data": {
+          "type": "string",
+          "description": "Base64 slice of the PDF payload (max 700000 chars).",
+          "minLength": 1,
+          "maxLength": 700000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chunk was written."
+        }
+      },
+      "required": ["docId", "clientId", "ownerId", "index", "data", "createdAt"]
     }
   },
   "firestore": {
@@ -433,6 +558,14 @@
     "/sellerProperties/{clientId}": {
       "schema": { "$ref": "#/entities/SellerProperty" },
       "description": "Agent-owned seller subject property and CMA records keyed by clientId."
+    },
+    "/sellerPdfDocs/{docId}": {
+      "schema": { "$ref": "#/entities/SellerPdfDoc" },
+      "description": "Agent-owned uploaded PDF metadata records synced across devices."
+    },
+    "/sellerPdfDocs/{docId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/SellerPdfChunk" },
+      "description": "Chunked base64 PDF content scoped under the parent SellerPdfDoc."
     }
   }
 }

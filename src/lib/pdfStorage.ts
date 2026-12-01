@@ -11,13 +11,15 @@ export interface StoredPropertyPdf extends StoredPropertyPdfMeta {
   blob: Blob;
 }
 
-const DB_NAME = 'closer_crm_pdfs_v1';
+const DB_NAME = 'closer_crm_pdfs_v2';
 const DB_VERSION = 1;
-const STORE_NAME = 'property_pdfs';
+const CACHE_STORE = 'pdf_blob_cache';
+const LEGACY_DB_NAME = 'closer_crm_pdfs_v1';
+const LEGACY_STORE = 'property_pdfs';
 const CLIENT_INDEX = 'by_client';
-export const MAX_PDF_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+export const MAX_PDF_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB (cloud sync limit)
 
-function openPdfDb(): Promise<IDBDatabase> {
+function openCacheDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('Browser storage is unavailable in this environment.'));
@@ -28,15 +30,15 @@ function openPdfDb(): Promise<IDBDatabase> {
 
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(CACHE_STORE)) {
+        const store = db.createObjectStore(CACHE_STORE, { keyPath: 'id' });
         store.createIndex(CLIENT_INDEX, 'clientId', { unique: false });
       }
     };
 
     request.onsuccess = () => resolve(request.result);
     request.onerror = () =>
-      reject(request.error || new Error('Failed to open PDF storage database.'));
+      reject(request.error || new Error('Failed to open PDF cache database.'));
   });
 }
 
@@ -54,72 +56,125 @@ export function formatPdfFileSize(bytes: number): string {
   return `${mb.toFixed(mb >= 10 ? 1 : 2)} MB`;
 }
 
-export async function listPropertyPdfs(clientId: string): Promise<StoredPropertyPdf[]> {
-  if (!clientId) return [];
-  const db = await openPdfDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const index = store.index(CLIENT_INDEX);
-    const req = index.getAll(IDBKeyRange.only(clientId));
+export async function getCachedPdfBlob(id: string): Promise<Blob | null> {
+  if (!id || typeof indexedDB === 'undefined') return null;
+  try {
+    const db = await openCacheDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(CACHE_STORE, 'readonly');
+      const req = tx.objectStore(CACHE_STORE).get(id);
+      req.onsuccess = () => {
+        const rec = req.result as StoredPropertyPdf | undefined;
+        resolve(rec?.blob instanceof Blob ? rec.blob : null);
+      };
+      req.onerror = () => resolve(null);
+      tx.oncomplete = () => db.close();
+    });
+  } catch {
+    return null;
+  }
+}
 
-    req.onsuccess = () => {
-      const items = Array.isArray(req.result) ? (req.result as StoredPropertyPdf[]) : [];
-      items.sort(
-        (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
-      );
-      resolve(items);
-    };
-    req.onerror = () => reject(req.error || new Error('Failed to load uploaded PDFs.'));
-    tx.oncomplete = () => db.close();
+export async function cachePdfBlob(pdf: StoredPropertyPdf): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openCacheDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      tx.objectStore(CACHE_STORE).put(pdf);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    });
+  } catch {
+    // Ignore cache write errors
+  }
+}
+
+export async function deleteCachedPdfBlob(id: string): Promise<void> {
+  if (!id || typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openCacheDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      tx.objectStore(CACHE_STORE).delete(id);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    });
+  } catch {
+    // Ignore cache delete errors
+  }
+}
+
+export async function listLegacyLocalPdfs(clientId: string): Promise<StoredPropertyPdf[]> {
+  if (!clientId || typeof indexedDB === 'undefined') return [];
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(LEGACY_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        // Do not create legacy store if DB didn't exist before
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(LEGACY_STORE)) {
+          db.close();
+          resolve([]);
+          return;
+        }
+        const tx = db.transaction(LEGACY_STORE, 'readonly');
+        const store = tx.objectStore(LEGACY_STORE);
+        const index = store.index(CLIENT_INDEX);
+        const getReq = index.getAll(IDBKeyRange.only(clientId));
+        getReq.onsuccess = () => {
+          resolve(Array.isArray(getReq.result) ? (getReq.result as StoredPropertyPdf[]) : []);
+        };
+        getReq.onerror = () => resolve([]);
+        tx.oncomplete = () => db.close();
+      };
+      req.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
   });
 }
 
-export async function savePropertyPdf(
-  clientId: string,
-  file: File
-): Promise<StoredPropertyPdf> {
-  if (!isPdfFile(file)) {
-    throw new Error(`"${file.name}" is not a PDF file. Please upload a .pdf file.`);
-  }
-  if (file.size <= 0) {
-    throw new Error(`"${file.name}" is empty.`);
-  }
-  if (file.size > MAX_PDF_SIZE_BYTES) {
-    throw new Error(`"${file.name}" exceeds the 25 MB file size limit.`);
-  }
-
-  const record: StoredPropertyPdf = {
-    id: `pdf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    clientId,
-    name: file.name || 'Property-Report.pdf',
-    size: file.size,
-    mimeType: file.type || 'application/pdf',
-    uploadedAt: new Date().toISOString(),
-    blob: file,
-  };
-
-  const db = await openPdfDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.put(record);
-
-    req.onsuccess = () => resolve(record);
-    req.onerror = () => reject(req.error || new Error('Failed to save PDF.'));
-    tx.oncomplete = () => db.close();
-  });
-}
-
-export async function deletePropertyPdf(id: string): Promise<void> {
-  const db = await openPdfDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.delete(id);
-
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error || new Error('Failed to remove PDF.'));
-    tx.oncomplete = () => db.close();
+export async function deleteLegacyLocalPdf(id: string): Promise<void> {
+  if (!id || typeof indexedDB === 'undefined') return;
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(LEGACY_DB_NAME, 1);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(LEGACY_STORE)) {
+          db.close();
+          resolve();
+          return;
+        }
+        const tx = db.transaction(LEGACY_STORE, 'readwrite');
+        tx.objectStore(LEGACY_STORE).delete(id);
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          resolve();
+        };
+      };
+      req.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
   });
 }

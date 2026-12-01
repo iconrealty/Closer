@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
   Upload,
   FileText,
@@ -9,66 +10,101 @@ import {
   ExternalLink,
   AlertCircle,
   Loader2,
+  Cloud,
 } from 'lucide-react';
+import { Client } from '../../types/crm';
+import { auth, db } from '../../lib/firebaseAuth';
 import {
-  StoredPropertyPdf,
-  deletePropertyPdf,
+  CloudSellerPdfDoc,
+  deleteSellerPdfFromCloud,
+  fetchSellerPdfBlob,
+  subscribeToClientSellerPdfs,
+  uploadSellerPdfToCloud,
+} from '../../lib/firestorePdfs';
+import {
+  deleteLegacyLocalPdf,
   formatPdfFileSize,
-  listPropertyPdfs,
-  savePropertyPdf,
+  listLegacyLocalPdfs,
 } from '../../lib/pdfStorage';
 import { formatDate } from '../../utils/formatters';
 
 interface PropertyPdfUploaderProps {
-  clientId: string;
+  client: Client;
 }
 
-export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ clientId }) => {
-  const [pdfs, setPdfs] = useState<StoredPropertyPdf[]>([]);
+export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client }) => {
+  const [userId, setUserId] = useState<string | null>(() =>
+    auth?.currentUser?.emailVerified ? auth.currentUser.uid : null
+  );
+  const [pdfs, setPdfs] = useState<CloudSellerPdfDoc[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [busyPdfId, setBusyPdfId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<{
-    pdf: StoredPropertyPdf;
+    pdf: CloudSellerPdfDoc;
     url: string;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
+  const migratedClientsRef = useRef<Record<string, boolean>>({});
 
   useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
+    if (!auth) {
+      setUserId(null);
+      return;
+    }
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      setUserId(fbUser && fbUser.emailVerified ? fbUser.uid : null);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
     setErrorMsg(null);
     setPreviewItem((prev) => {
       if (prev) URL.revokeObjectURL(prev.url);
       return null;
     });
 
-    listPropertyPdfs(clientId)
-      .then((items) => {
-        if (!cancelled) {
-          setPdfs(items);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setErrorMsg(
-            err instanceof Error ? err.message : 'Unable to load saved PDFs.'
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false);
+    if (!db || !userId) {
+      setPdfs([]);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    const unsub = subscribeToClientSellerPdfs(
+      userId,
+      client.id,
+      (cloudDocs) => {
+        setPdfs(cloudDocs);
+        setIsLoading(false);
+      },
+      (err) => {
+        setErrorMsg(err.message || 'Unable to sync uploaded PDFs from cloud.');
+        setIsLoading(false);
+      }
+    );
+
+    if (!migratedClientsRef.current[client.id]) {
+      migratedClientsRef.current[client.id] = true;
+      void listLegacyLocalPdfs(client.id).then(async (legacyItems) => {
+        for (const item of legacyItems) {
+          try {
+            await uploadSellerPdfToCloud(client, item.blob, item.name, userId);
+            await deleteLegacyLocalPdf(item.id);
+          } catch (err) {
+            console.warn('Legacy PDF cloud migration deferred:', err);
+          }
         }
       });
+    }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [clientId]);
+    return unsub;
+  }, [client.id, userId]);
 
   useEffect(() => {
     return () => {
@@ -96,39 +132,67 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
     });
   };
 
-  const openPreview = (pdf: StoredPropertyPdf) => {
-    const url = URL.createObjectURL(pdf.blob);
-    setPreviewItem((prev) => {
-      if (prev) URL.revokeObjectURL(prev.url);
-      return { pdf, url };
-    });
+  const openPreview = async (pdf: CloudSellerPdfDoc) => {
+    if (!userId) return;
+    setErrorMsg(null);
+    setBusyPdfId(pdf.id);
+    try {
+      const blob = await fetchSellerPdfBlob(pdf, userId);
+      const url = URL.createObjectURL(blob);
+      setPreviewItem((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url);
+        return { pdf, url };
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to load PDF from cloud.'
+      );
+    } finally {
+      setBusyPdfId(null);
+    }
   };
 
-  const handleDownloadPdf = (pdf: StoredPropertyPdf) => {
-    const url = URL.createObjectURL(pdf.blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = pdf.name || 'Property-Report.pdf';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const handleDownloadPdf = async (pdf: CloudSellerPdfDoc) => {
+    if (!userId) return;
+    setErrorMsg(null);
+    setBusyPdfId(pdf.id);
+    try {
+      const blob = await fetchSellerPdfBlob(pdf, userId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = pdf.name || 'Property-Report.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to download PDF from cloud.'
+      );
+    } finally {
+      setBusyPdfId(null);
+    }
   };
 
   const processFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
+    if (!db || !userId) {
+      setErrorMsg(
+        'Cloud sync is not connected for this session. Please sign in to upload PDFs.'
+      );
+      return;
+    }
+
     setErrorMsg(null);
     setIsUploading(true);
 
-    const added: StoredPropertyPdf[] = [];
     const errors: string[] = [];
-
     for (const file of files) {
       try {
-        const saved = await savePropertyPdf(clientId, file);
-        added.push(saved);
+        await uploadSellerPdfToCloud(client, file, file.name, userId);
       } catch (err) {
         errors.push(
           err instanceof Error ? err.message : `Could not upload "${file.name}".`
@@ -136,9 +200,6 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
       }
     }
 
-    if (added.length > 0) {
-      setPdfs((prev) => [...added.reverse(), ...prev]);
-    }
     if (errors.length > 0) {
       setErrorMsg(errors.join(' '));
     }
@@ -189,16 +250,20 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
   };
 
   const handleRemovePdf = async (pdfId: string) => {
+    if (!userId) return;
+    setErrorMsg(null);
+    setBusyPdfId(pdfId);
     try {
-      await deletePropertyPdf(pdfId);
-      setPdfs((prev) => prev.filter((item) => item.id !== pdfId));
+      await deleteSellerPdfFromCloud(pdfId, userId);
       if (previewItem?.pdf.id === pdfId) {
         closePreview();
       }
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Unable to remove PDF file.'
+        err instanceof Error ? err.message : 'Unable to remove PDF file from cloud.'
       );
+    } finally {
+      setBusyPdfId(null);
     }
   };
 
@@ -213,11 +278,19 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
             CMA &amp; Property PDF
           </h3>
         </div>
-        {pdfs.length > 0 && (
-          <span className="px-2.5 py-0.5 rounded-full bg-[#EFEBE0] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
-            {pdfs.length} {pdfs.length === 1 ? 'PDF' : 'PDFs'}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {userId && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-olive-700">
+              <Cloud className="w-3.5 h-3.5" />
+              <span>Synced</span>
+            </span>
+          )}
+          {pdfs.length > 0 && (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#EFEBE0] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
+              {pdfs.length} {pdfs.length === 1 ? 'PDF' : 'PDFs'}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Drag & Drop Zone */}
@@ -236,7 +309,7 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         aria-label="Upload PDF by dragging and dropping or clicking to browse"
-        className={`border-2 border-dashed rounded-xl px-4 py-5 transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 text-center sm:text-left focus:outline-none focus:ring-2 focus:ring-olive-700/25 ${
+        className={`border-2 border-dashed rounded-xl px-4 py-4 transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 text-center sm:text-left focus:outline-none focus:ring-2 focus:ring-olive-700/25 ${
           isDragging
             ? 'border-olive-700 bg-olive-50/80 ring-2 ring-olive-700/15'
             : 'border-tan-300 bg-tan-50/60 hover:border-olive-700/60 hover:bg-tan-50'
@@ -269,13 +342,13 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
           <div>
             <p className="text-sm sm:text-xs font-semibold text-olive-900">
               {isUploading
-                ? 'Uploading PDF...'
+                ? 'Syncing PDF to cloud...'
                 : isDragging
                 ? 'Drop PDF here to upload'
                 : 'Drag & drop PDF here, or click to upload'}
             </p>
             <p className="text-xs sm:text-[11px] text-tan-600 mt-0.5">
-              Attach your CMA report or property PDF (.pdf up to 25 MB)
+              Attach your CMA report or property PDF (.pdf up to 15 MB, synced across all your devices)
             </p>
           </div>
         </div>
@@ -306,62 +379,72 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
       {isLoading ? (
         <div className="py-2 text-xs text-tan-500 flex items-center gap-2">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          <span>Loading PDFs...</span>
+          <span>Syncing PDFs...</span>
         </div>
       ) : pdfs.length > 0 ? (
         <div className="space-y-2">
-          {pdfs.map((pdf) => (
-            <div
-              key={pdf.id}
-              className="bg-tan-50/70 border border-[#E8E3D8] rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-olive-50 border border-olive-200/70 text-olive-700 flex items-center justify-center shrink-0">
-                  <FileText className="w-4 h-4" />
+          {pdfs.map((pdf) => {
+            const isBusy = busyPdfId === pdf.id;
+            return (
+              <div
+                key={pdf.id}
+                className="bg-tan-50/70 border border-[#E8E3D8] rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-olive-50 border border-olive-200/70 text-olive-700 flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      className="text-sm sm:text-xs font-semibold text-olive-900 truncate"
+                      title={pdf.name}
+                    >
+                      {pdf.name}
+                    </p>
+                    <p className="text-[11px] text-tan-600 tabular-nums">
+                      {formatPdfFileSize(pdf.size)} · Uploaded {formatDate(pdf.uploadedAt)}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p
-                    className="text-sm sm:text-xs font-semibold text-olive-900 truncate"
-                    title={pdf.name}
-                  >
-                    {pdf.name}
-                  </p>
-                  <p className="text-[11px] text-tan-600 tabular-nums">
-                    {formatPdfFileSize(pdf.size)} · Uploaded {formatDate(pdf.uploadedAt)}
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                <button
-                  type="button"
-                  onClick={() => openPreview(pdf)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-olive-700 hover:bg-olive-800 text-cream text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>View</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadPdf(pdf)}
-                  title="Download PDF"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cream hover:bg-tan-100 text-olive-900 border border-tan-300 text-xs font-medium transition-colors cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Download</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleRemovePdf(pdf.id)}
-                  title="Remove PDF"
-                  aria-label={`Remove ${pdf.name}`}
-                  className="inline-flex items-center justify-center p-1.5 rounded-lg bg-cream hover:bg-red-50 text-tan-600 hover:text-red-700 border border-tan-300 hover:border-red-200 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void openPreview(pdf)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-olive-700 hover:bg-olive-800 text-cream text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                    <span>View</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleDownloadPdf(pdf)}
+                    title="Download PDF"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cream hover:bg-tan-100 text-olive-900 border border-tan-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Download</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleRemovePdf(pdf.id)}
+                    title="Remove PDF"
+                    aria-label={`Remove ${pdf.name}`}
+                    className="inline-flex items-center justify-center p-1.5 rounded-lg bg-cream hover:bg-red-50 text-tan-600 hover:text-red-700 border border-tan-300 hover:border-red-200 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
 
@@ -401,7 +484,7 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
                 </a>
                 <button
                   type="button"
-                  onClick={() => handleDownloadPdf(previewItem.pdf)}
+                  onClick={() => void handleDownloadPdf(previewItem.pdf)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-olive-700 hover:bg-olive-800 text-cream text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
