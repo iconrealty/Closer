@@ -124,18 +124,22 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
   const [toastIsError, setToastIsError] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
   const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
+  const isSavingFollowUpRef = useRef(false);
+  isSavingFollowUpRef.current = isSavingFollowUp;
   const [followUpFeedback, setFollowUpFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
 
   useEffect(() => {
-    setActiveTab(getDefaultTabForType(client.type));
+    if (!isSavingFollowUpRef.current) {
+      setActiveTab(getDefaultTabForType(client.type));
+      setFollowUpFeedback(null);
+    }
     setIsEditingContact(false);
     setIsConfirmingDelete(false);
     setFollowUpDate(client.nextFollowUpDate);
     setFollowUpNote(client.nextFollowUpNote || '');
-    setFollowUpFeedback(null);
     setEditFirstName(client.firstName || '');
     setEditLastName(client.lastName || '');
     setEditType(client.type);

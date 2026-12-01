@@ -4,6 +4,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -363,17 +364,15 @@ function buildMutableClientFields(client: Client, userId: string): Record<string
   const safeId = sanitizeId(client.id);
   const firstName = clampString(client.firstName, 100).trim() || 'Client';
   const lastName = clampString(client.lastName, 100).trim();
-  const formattedName = clampString(
-    formatClientDisplayName({
-      firstName,
-      lastName,
-      hasSecondaryContact: client.hasSecondaryContact,
-      secondaryContact: client.secondaryContact,
-      name: client.name,
-    }),
-    240,
-    firstName
-  );
+  const rawFormattedName = formatClientDisplayName({
+    firstName,
+    lastName,
+    hasSecondaryContact: client.hasSecondaryContact,
+    secondaryContact: client.secondaryContact,
+    name: client.name,
+  });
+  const formattedName =
+    clampString(rawFormattedName, 240, firstName).trim() || firstName;
 
   const type = VALID_TYPES.includes(client.type) ? client.type : 'buyer';
   const stage = VALID_STAGES.includes(client.stage) ? client.stage : 'new_lead';
@@ -654,7 +653,8 @@ const SELLER_PROPERTY_OPTIONAL_KEYS = [
 
 export function subscribeToUserSellerProperties(
   userId: string,
-  onData: (sellerPropertiesByClientId: Record<string, SellerPropertyInfo>) => void
+  onData: (sellerPropertiesByClientId: Record<string, SellerPropertyInfo>) => void,
+  onError?: (error: Error) => void
 ): () => void {
   if (!db) return () => {};
 
@@ -677,7 +677,11 @@ export function subscribeToUserSellerProperties(
       onData(map);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'sellerProperties');
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'sellerProperties');
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
     }
   );
 }
@@ -781,14 +785,21 @@ export async function saveSellerPropertyInFirestore(
   if (!cleanSeller) return;
 
   const ref = doc(db, 'sellerProperties', safeId);
-  const createSellerDoc = () =>
-    setDoc(ref, {
+  const spBackupKey = `closer_crm_seller_prop_backup_${userId}_${safeId}`;
+  const createSellerDoc = async () => {
+    await setDoc(ref, {
       clientId: safeId,
       ownerId: userId,
       ...stripUndefined(cleanSeller),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    try {
+      localStorage.removeItem(spBackupKey);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   let existingSnapData: Record<string, unknown> | null = null;
   try {
@@ -803,6 +814,11 @@ export async function saveSellerPropertyInFirestore(
       existingSnapData.ownerId === userId &&
       hasLegacyDocMismatch(existingSnapData, 'clientId', safeId, SELLER_PROPERTY_ALLOWED_KEYS)
     ) {
+      try {
+        localStorage.setItem(spBackupKey, JSON.stringify(cleanSeller));
+      } catch {
+        // Ignore storage errors
+      }
       await deleteDoc(ref);
       await createSellerDoc();
       return;
@@ -831,6 +847,11 @@ export async function saveSellerPropertyInFirestore(
       (code === 'permission-denied' || msg.includes('Missing or insufficient permissions'))
     ) {
       try {
+        try {
+          localStorage.setItem(spBackupKey, JSON.stringify(cleanSeller));
+        } catch {
+          // Ignore storage errors
+        }
         await deleteDoc(ref);
         await createSellerDoc();
         return;
@@ -839,6 +860,27 @@ export async function saveSellerPropertyInFirestore(
       }
     }
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function checkClientDocStatus(
+  clientId: string
+): Promise<'missing' | 'owned' | 'foreign'> {
+  if (!db) return 'missing';
+  const safeId = sanitizeId(clientId);
+  try {
+    const snap = await getDoc(doc(db, 'clients', safeId));
+    return snap.exists() ? 'owned' : 'missing';
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: string }).code)
+        : '';
+    const msg = err instanceof Error ? err.message : String(err);
+    if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+      return 'foreign';
+    }
+    return 'missing';
   }
 }
 
@@ -857,28 +899,173 @@ export async function createClientInFirestore(
 
   try {
     await setDoc(doc(db, 'clients', safeId), payload);
-    if (client.sellerProperty) {
-      await saveSellerPropertyInFirestore(safeId, client.sellerProperty, userId);
-    }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  if (client.sellerProperty) {
+    await saveSellerPropertyInFirestore(safeId, client.sellerProperty, userId);
+  }
+}
+
+export function getRecreateBackupPrefix(userId: string): string {
+  return `closer_crm_recreate_backup_${userId}_`;
+}
+
+export async function listUserSellerPdfClientIds(userId: string): Promise<string[]> {
+  if (!db || !userId) return [];
+  try {
+    const q = query(collection(db, 'sellerPdfDocs'), where('ownerId', '==', userId));
+    const snap = await getDocs(q);
+    const ids = new Set<string>();
+    snap.docs.forEach((d) => {
+      const data = d.data() as Record<string, unknown>;
+      if (typeof data.clientId === 'string' && data.clientId.trim()) {
+        ids.add(data.clientId.trim());
+      }
+    });
+    return Array.from(ids);
+  } catch {
+    return [];
+  }
+}
+
+const CLIENT_OPTIONAL_KEYS = [
+  'hasSecondaryContact',
+  'secondaryContact',
+  'primaryLocation',
+  'propertyTypes',
+  'bedsMin',
+  'bathsMin',
+  'minSqft',
+  'stories',
+  'garageSpaces',
+  'mustHaves',
+  'timeframe',
+  'preApprovalAmount',
+  'lenderName',
+  'nextFollowUpNote',
+  'propertyOfInterest',
+  'sellerProperty',
+  'sentProperties',
+  'underContractDetails',
+  'avatarUrl',
+  'isUnread',
+] as const;
+
+type ClientOptionalKey = (typeof CLIENT_OPTIONAL_KEYS)[number];
+
+function isValidExistingOptionalClientValue(key: ClientOptionalKey, val: unknown): boolean {
+  if (val === null || val === undefined) return false;
+  switch (key) {
+    case 'hasSecondaryContact':
+    case 'isUnread':
+      return typeof val === 'boolean';
+    case 'bedsMin':
+    case 'bathsMin':
+    case 'minSqft':
+    case 'garageSpaces':
+    case 'preApprovalAmount':
+      return typeof val === 'number' && Number.isFinite(val);
+    case 'primaryLocation':
+    case 'timeframe':
+      return typeof val === 'string' && val.length <= 120;
+    case 'stories':
+      return typeof val === 'string' && val.length <= 60;
+    case 'lenderName':
+      return typeof val === 'string' && val.length <= 160;
+    case 'nextFollowUpNote':
+    case 'avatarUrl':
+      return typeof val === 'string' && val.length <= 1000;
+    case 'propertyTypes':
+      return (
+        Array.isArray(val) &&
+        val.length <= 15 &&
+        (val.length === 0 || (typeof val[0] === 'string' && val[0].length <= 160))
+      );
+    case 'mustHaves':
+      return (
+        Array.isArray(val) &&
+        val.length <= 30 &&
+        (val.length === 0 || (typeof val[0] === 'string' && val[0].length <= 160))
+      );
+    case 'sentProperties':
+      return Array.isArray(val) && val.length <= 200 && (val.length === 0 || (typeof val[0] === 'object' && val[0] !== null));
+    case 'secondaryContact':
+    case 'propertyOfInterest':
+    case 'sellerProperty':
+    case 'underContractDetails':
+      return typeof val === 'object' && !Array.isArray(val);
+    default:
+      return true;
   }
 }
 
 export async function updateClientInFirestore(
   client: Client,
-  userId: string
+  userId: string,
+  onMigratedId?: (newClientId: string) => void
 ): Promise<{ migratedClientId?: string }> {
   if (!db) return {};
+  const firestore = db;
   const safeId = sanitizeId(client.id);
   const path = `clients/${safeId}`;
-  const ref = doc(db, 'clients', safeId);
+  const ref = doc(firestore, 'clients', safeId);
   const fields = buildMutableClientFields({ ...client, id: safeId }, userId);
   // Exclude immutable identity keys on update
   delete fields.id;
   delete fields.ownerId;
 
-  const recreateClientDoc = async () => {
+  const backupKey = `${getRecreateBackupPrefix(userId)}${safeId}`;
+
+  // Safe create-first migration: NEVER delete the existing client doc before a verified
+  // replacement document has been successfully created in Firestore.
+  const migrateOrRefreshClientDoc = async (): Promise<{ migratedClientId?: string }> => {
+    try {
+      localStorage.setItem(backupKey, JSON.stringify({ ...client, id: safeId }));
+    } catch {
+      // Ignore storage errors
+    }
+
+    const freshId = sanitizeId(
+      `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    );
+
+    // 1. Write the full record under a fresh ID FIRST. If this fails, the original
+    // document at `clients/${safeId}` remains 100% intact and untouched.
+    await createClientInFirestore({ ...client, id: freshId }, userId);
+
+    // 2. Check if uploaded cloud PDFs depend on `safeId`
+    const pdfClientIds = await listUserSellerPdfClientIds(userId);
+    const hasPinnedPdfs = pdfClientIds.includes(safeId);
+
+    if (!hasPinnedPdfs) {
+      // Notify UI state before removing old doc so selectedClient never flashes null
+      onMigratedId?.(freshId);
+      try {
+        await deleteDoc(ref);
+      } catch {
+        // Non-fatal if old legacy doc couldn't be removed
+      }
+      try {
+        const oldSpRef = doc(firestore, 'sellerProperties', safeId);
+        const oldSpSnap = await getDoc(oldSpRef);
+        if (oldSpSnap.exists()) {
+          await deleteDoc(oldSpRef);
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        localStorage.removeItem(backupKey);
+      } catch {
+        // Ignore storage errors
+      }
+      return { migratedClientId: freshId };
+    }
+
+    // 3. Pinned PDFs exist for `safeId`: now that `createClientInFirestore` has been
+    // proven to succeed against live rules, refresh `safeId` in place and clean up `freshId`.
     recreatingClientIds.add(safeId);
     try {
       await deleteDoc(ref);
@@ -887,17 +1074,38 @@ export async function updateClientInFirestore(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      try {
+        await deleteDoc(doc(firestore, 'clients', freshId));
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        const tempSpRef = doc(firestore, 'sellerProperties', freshId);
+        const tempSpSnap = await getDoc(tempSpRef);
+        if (tempSpSnap.exists()) {
+          await deleteDoc(tempSpRef);
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+      try {
+        localStorage.removeItem(backupKey);
+      } catch {
+        // Ignore storage errors
+      }
+      return {};
+    } catch {
+      // Keeping `freshId` ensures zero data loss even if re-writing `safeId` failed
+      onMigratedId?.(freshId);
+      try {
+        localStorage.removeItem(backupKey);
+      } catch {
+        // Ignore storage errors
+      }
+      return { migratedClientId: freshId };
     } finally {
       recreatingClientIds.delete(safeId);
     }
-  };
-
-  const migrateToFreshClientId = async (): Promise<{ migratedClientId: string }> => {
-    const freshId = sanitizeId(
-      `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    );
-    await createClientInFirestore({ ...client, id: freshId }, userId);
-    return { migratedClientId: freshId };
   };
 
   let existingSnapData: Record<string, unknown> | null = null;
@@ -915,14 +1123,25 @@ export async function updateClientInFirestore(
       existingSnapData.ownerId === userId &&
       hasLegacyDocMismatch(existingSnapData, 'id', safeId, CLIENT_ALLOWED_KEYS)
     ) {
-      await recreateClientDoc();
-      return {};
+      return await migrateOrRefreshClientDoc();
     }
 
-    await updateDoc(ref, {
+    const updatePayload: Record<string, unknown> = {
       ...fields,
       updatedAt: serverTimestamp(),
-    });
+    };
+    for (const optKey of CLIENT_OPTIONAL_KEYS) {
+      if (
+        fields[optKey] === undefined &&
+        existingSnapData &&
+        optKey in existingSnapData &&
+        !isValidExistingOptionalClientValue(optKey, existingSnapData[optKey])
+      ) {
+        updatePayload[optKey] = deleteField();
+      }
+    }
+
+    await updateDoc(ref, updatePayload);
     return {};
   } catch (error) {
     const code =
@@ -941,15 +1160,19 @@ export async function updateClientInFirestore(
     // If getDoc itself failed with permission-denied, the remote doc ID belongs to a
     // legacy/unowned or other-user record; preserve user's data under a fresh owner-scoped ID.
     if (!readAttempted && isPermDenied) {
-      return await migrateToFreshClientId();
+      const freshId = sanitizeId(
+        `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      );
+      await createClientInFirestore({ ...client, id: freshId }, userId);
+      onMigratedId?.(freshId);
+      return { migratedClientId: freshId };
     }
 
     if (existingSnapData?.ownerId === userId && isPermDenied) {
       try {
-        await recreateClientDoc();
-        return {};
-      } catch (recreateErr) {
-        handleFirestoreError(recreateErr, OperationType.UPDATE, path);
+        return await migrateOrRefreshClientDoc();
+      } catch (migrateErr) {
+        handleFirestoreError(migrateErr, OperationType.UPDATE, path);
       }
     }
     handleFirestoreError(error, OperationType.UPDATE, path);

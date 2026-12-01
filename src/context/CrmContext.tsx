@@ -15,9 +15,12 @@ import {
 import { activeDatabaseId, auth, db } from '../lib/firebaseAuth';
 import {
   batchImportClientsInFirestore,
+  checkClientDocStatus,
   clearUserClientsInFirestore,
   createClientInFirestore,
   deleteClientInFirestore,
+  getRecreateBackupPrefix,
+  listUserSellerPdfClientIds,
   recreatingClientIds,
   saveSellerPropertyInFirestore,
   subscribeToUserClients,
@@ -193,6 +196,12 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const remoteClientsRef = useRef<Client[]>([]);
   const remoteSellerPropsRef = useRef<Record<string, SellerPropertyInfo>>({});
   const pendingClientCreatesRef = useRef<Record<string, Promise<void>>>({});
+  const deletedClientIdsRef = useRef<Set<string>>(new Set());
+  const recoveredOrphanIdsRef = useRef<Set<string>>(new Set());
+  const hasLoadedClientsSnapshotRef = useRef<boolean>(false);
+  const hasLoadedSellerPropsSnapshotRef = useRef<boolean>(false);
+  const hasLoadedPdfIdsRef = useRef<boolean>(false);
+  const pdfClientIdsRef = useRef<string[]>([]);
 
   const triggerUnsavedCriteriaWarning = () => {
     setUnsavedCriteriaWarningTick((prev) => prev + 1);
@@ -226,6 +235,14 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   useEffect(() => {
     if (!isCloudReady || !db) return;
 
+    hasLoadedClientsSnapshotRef.current = false;
+    hasLoadedSellerPropsSnapshotRef.current = false;
+    hasLoadedPdfIdsRef.current = false;
+    remoteClientsRef.current = [];
+    remoteSellerPropsRef.current = {};
+    pdfClientIdsRef.current = [];
+    recoveredOrphanIdsRef.current.clear();
+
     const mergeSellerProps = (
       baseList: Client[],
       sellerMap: Record<string, SellerPropertyInfo>
@@ -236,7 +253,171 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
           : client
       );
 
+    const readLocalRecreateBackups = (): { key: string; client: Client }[] => {
+      const results: { key: string; client: Client }[] = [];
+      try {
+        const backupPrefix = getRecreateBackupPrefix(userId);
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(backupPrefix)) {
+            const raw = localStorage.getItem(k);
+            if (!raw) continue;
+            try {
+              const parsed = JSON.parse(raw) as Client;
+              if (parsed?.id) {
+                results.push({ key: k, client: parsed });
+              }
+            } catch {
+              // Ignore malformed backup entry
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      return results;
+    };
+
+    const recoverMissingClientsIfNeeded = () => {
+      if (!hasLoadedClientsSnapshotRef.current) {
+        return;
+      }
+
+      const remoteIds = new Set(remoteClientsRef.current.map((c) => c.id));
+
+      // 1. Recover any interrupted recreate backups stored locally right away
+      const backups = readLocalRecreateBackups();
+      backups.forEach(({ key: k, client: parsed }) => {
+        if (
+          remoteIds.has(parsed.id) ||
+          deletedClientIdsRef.current.has(parsed.id)
+        ) {
+          try {
+            localStorage.removeItem(k);
+          } catch {
+            // Ignore storage errors
+          }
+          return;
+        }
+        if (
+          recreatingClientIds.has(parsed.id) ||
+          recoveredOrphanIdsRef.current.has(parsed.id)
+        ) {
+          return;
+        }
+        recoveredOrphanIdsRef.current.add(parsed.id);
+        void checkClientDocStatus(parsed.id).then(async (status) => {
+          if (status === 'owned') {
+            try {
+              localStorage.removeItem(k);
+            } catch {
+              // Ignore storage errors
+            }
+            return;
+          }
+          const targetId =
+            status === 'foreign'
+              ? `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+              : parsed.id;
+          try {
+            await createClientInFirestore({ ...parsed, id: targetId }, userId);
+            try {
+              localStorage.removeItem(k);
+            } catch {
+              // Ignore storage errors
+            }
+          } catch (err) {
+            console.error('Failed to recover client backup:', err);
+          }
+        });
+      });
+
+      // 2. Recover any orphaned sellerProperties or sellerPdfDocs whose client doc is missing
+      if (!hasLoadedSellerPropsSnapshotRef.current || !hasLoadedPdfIdsRef.current) {
+        return;
+      }
+
+      const candidateIds = new Set<string>([
+        ...Object.keys(remoteSellerPropsRef.current),
+        ...pdfClientIdsRef.current,
+      ]);
+
+      candidateIds.forEach((cid) => {
+        if (
+          !cid ||
+          remoteIds.has(cid) ||
+          deletedClientIdsRef.current.has(cid) ||
+          recreatingClientIds.has(cid) ||
+          recoveredOrphanIdsRef.current.has(cid)
+        ) {
+          return;
+        }
+        recoveredOrphanIdsRef.current.add(cid);
+        const sp = remoteSellerPropsRef.current[cid];
+        const nowIso = new Date().toISOString();
+        const todayStr = nowIso.split('T')[0];
+        const firstName = sp?.address?.trim() || 'Recovered';
+        const lastName = sp?.city?.trim() || 'Seller';
+        const recoveredClient: Client = {
+          id: cid,
+          firstName,
+          lastName,
+          name: `${firstName} ${lastName}`.trim(),
+          phone: '',
+          email: '',
+          type: 'seller',
+          stage: 'contacted',
+          priority: 'warm',
+          source: 'Other',
+          targetPriceMin: sp?.competitivePrice || sp?.marketPrice || 0,
+          targetPriceMax: sp?.aspirationalPrice || sp?.marketPrice || 0,
+          locations: sp?.city ? [sp.city] : [],
+          primaryLocation: sp?.city || undefined,
+          propertyTypes: sp?.propertyType ? [sp.propertyType] : ['Single Family'],
+          bedsMin: sp?.beds,
+          bathsMin: sp?.baths,
+          minSqft: sp?.sqft,
+          criteriaNotes:
+            sp?.reasonForSelling ||
+            'Recovered from cloud property & PDF records. Update client name and contact details when ready.',
+          preApproved: false,
+          lastContactedAt: nowIso,
+          nextFollowUpDate: todayStr,
+          nextFollowUpNote: 'Verify recovered client contact details',
+          sellerProperty: sp,
+          activity: [
+            {
+              id: `act-${Date.now()}`,
+              timestamp: nowIso,
+              type: 'note',
+              summary: 'Client record recovered from cloud property data',
+              details: sp?.address
+                ? `Linked property: ${sp.address}${sp.city ? `, ${sp.city}` : ''}`
+                : 'Linked uploaded property documents preserved.',
+            },
+          ],
+          tags: ['Recovered'],
+          isUnread: false,
+          createdAt: nowIso,
+        };
+
+        void checkClientDocStatus(cid).then(async (status) => {
+          if (status === 'owned') return;
+          const targetId =
+            status === 'foreign'
+              ? `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+              : cid;
+          try {
+            await createClientInFirestore({ ...recoveredClient, id: targetId }, userId);
+          } catch (err) {
+            console.error('Failed to recover orphaned seller client:', err);
+          }
+        });
+      });
+    };
+
     const unsubClients = subscribeToUserClients(userId, (remoteClients) => {
+      hasLoadedClientsSnapshotRef.current = true;
       if (remoteClients.length === 0 && !hasMigratedLocalRef.current) {
         hasMigratedLocalRef.current = true;
         let alreadyMigrated = false;
@@ -269,14 +450,23 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         }
       }
 
-      const preserved =
+      const remoteIdSet = new Set(remoteClients.map((r) => r.id));
+      const preservedFromRecreate =
         recreatingClientIds.size > 0
           ? clientsRef.current.filter(
-              (c) =>
-                recreatingClientIds.has(c.id) &&
-                !remoteClients.some((r) => r.id === c.id)
+              (c) => recreatingClientIds.has(c.id) && !remoteIdSet.has(c.id)
             )
           : [];
+      const preservedIds = new Set(preservedFromRecreate.map((c) => c.id));
+      const preservedFromBackups = readLocalRecreateBackups()
+        .map((b) => b.client)
+        .filter(
+          (c) =>
+            !remoteIdSet.has(c.id) &&
+            !preservedIds.has(c.id) &&
+            !deletedClientIdsRef.current.has(c.id)
+        );
+      const preserved = [...preservedFromRecreate, ...preservedFromBackups];
       const baseRemote =
         preserved.length > 0 ? [...preserved, ...remoteClients] : remoteClients;
 
@@ -284,22 +474,40 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       const merged = mergeSellerProps(baseRemote, remoteSellerPropsRef.current);
       clientsRef.current = merged;
       setClients(merged);
+      recoverMissingClientsIfNeeded();
     });
 
     const unsubSellerProperties = subscribeToUserSellerProperties(
       userId,
       (sellerMap) => {
+        hasLoadedSellerPropsSnapshotRef.current = true;
         remoteSellerPropsRef.current = sellerMap;
         const baseList =
           remoteClientsRef.current.length > 0
             ? remoteClientsRef.current
             : clientsRef.current;
-        if (baseList.length === 0) return;
-        const merged = mergeSellerProps(baseList, sellerMap);
-        clientsRef.current = merged;
-        setClients(merged);
+        if (baseList.length > 0) {
+          const merged = mergeSellerProps(baseList, sellerMap);
+          clientsRef.current = merged;
+          setClients(merged);
+        }
+        recoverMissingClientsIfNeeded();
+      },
+      (err) => {
+        console.error('Seller properties listener error:', err);
+        hasLoadedSellerPropsSnapshotRef.current = true;
+        recoverMissingClientsIfNeeded();
       }
     );
+
+    void listUserSellerPdfClientIds(userId)
+      .then((pdfIds) => {
+        pdfClientIdsRef.current = pdfIds;
+      })
+      .finally(() => {
+        hasLoadedPdfIdsRef.current = true;
+        recoverMissingClientsIfNeeded();
+      });
 
     return () => {
       unsubClients();
@@ -319,6 +527,30 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   const selectedClient = clients.find((c) => c.id === selectedClientId) || null;
   const setSelectedClient = (client: Client | null) => {
     setSelectedClientId(client ? client.id : null);
+  };
+
+  const handleMigratedClientId = (oldId: string, nextId: string) => {
+    if (!nextId || oldId === nextId) return;
+    const migratedList = clientsRef.current.map((c) =>
+      c.id === oldId ? { ...c, id: nextId } : c
+    );
+    clientsRef.current = migratedList;
+    remoteClientsRef.current = remoteClientsRef.current.map((c) =>
+      c.id === oldId ? { ...c, id: nextId } : c
+    );
+    if (remoteSellerPropsRef.current[oldId]) {
+      const nextSellerMap = { ...remoteSellerPropsRef.current };
+      nextSellerMap[nextId] = nextSellerMap[oldId];
+      delete nextSellerMap[oldId];
+      remoteSellerPropsRef.current = nextSellerMap;
+    }
+    setClients(migratedList);
+    setSelectedClientId((prev) => (prev === oldId ? nextId : prev));
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(migratedList));
+    } catch {
+      console.error('Failed to write to localStorage');
+    }
   };
 
   const applyAndSyncClientUpdate = async (
@@ -361,20 +593,13 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       if (pendingCreate) {
         await pendingCreate.catch(() => {});
       }
-      const syncResult = await updateClientInFirestore(updatedClient, userId);
-      if (syncResult?.migratedClientId) {
-        const nextId = syncResult.migratedClientId;
-        const migratedList = clientsRef.current.map((c) =>
-          c.id === id ? { ...c, id: nextId } : c
-        );
-        clientsRef.current = migratedList;
-        setClients(migratedList);
-        setSelectedClientId((prev) => (prev === id ? nextId : prev));
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(migratedList));
-        } catch {
-          console.error('Failed to write to localStorage');
-        }
+      const syncResult = await updateClientInFirestore(
+        updatedClient,
+        userId,
+        (nextId) => handleMigratedClientId(id, nextId)
+      );
+      if (syncResult?.migratedClientId && clientsRef.current.some((c) => c.id === id)) {
+        handleMigratedClientId(id, syncResult.migratedClientId);
       }
     } catch (err) {
       console.error('Firestore update failed:', err);
@@ -508,7 +733,11 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       }
       await saveSellerPropertyInFirestore(id, sellerProperty, userId);
       // Mirror to /clients/{clientId} as well; do not fail the seller property save if legacy client doc sync warns
-      void updateClientInFirestore(updatedClient, userId).catch((mirrorErr) => {
+      void updateClientInFirestore(
+        updatedClient,
+        userId,
+        (nextId) => handleMigratedClientId(id, nextId)
+      ).catch((mirrorErr) => {
         console.warn('Secondary /clients mirror sync warning:', mirrorErr);
       });
       return { ok: true };
@@ -527,6 +756,12 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   };
 
   const deleteClient = (id: string) => {
+    deletedClientIdsRef.current.add(id);
+    try {
+      localStorage.removeItem(`${getRecreateBackupPrefix(userId)}${id}`);
+    } catch {
+      // Ignore storage errors
+    }
     const nextClients = clientsRef.current.filter((c) => c.id !== id);
     clientsRef.current = nextClients;
     setClients(nextClients);
@@ -859,11 +1094,19 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
 
   const clearAllClients = () => {
     const idsToDelete = clientsRef.current.map((c) => c.id);
+    idsToDelete.forEach((cid) => deletedClientIdsRef.current.add(cid));
     clientsRef.current = [];
     setClients([]);
     try {
       localStorage.setItem(storageKey, JSON.stringify([]));
       localStorage.setItem(migratedKey, '1');
+      const backupPrefix = getRecreateBackupPrefix(userId);
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(backupPrefix)) {
+          localStorage.removeItem(k);
+        }
+      }
     } catch {
       console.error('Failed to write to localStorage');
     }
