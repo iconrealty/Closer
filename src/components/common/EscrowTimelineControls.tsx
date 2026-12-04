@@ -22,20 +22,15 @@ export const EscrowTimelineBadge: React.FC<EscrowTimelineBadgeProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'px-2 py-0.5 text-[11px] rounded-md gap-1.5'
-      : 'px-1.5 py-0.5 text-[10px] rounded gap-1';
+      ? 'px-2 py-0.5 text-[11px] rounded-md'
+      : 'px-1.5 py-0.5 text-[10px] rounded';
 
   return (
     <span
       title={`Expected Escrow Timeline: ${meta.label}`}
-      className={`inline-flex items-center font-semibold whitespace-nowrap shrink-0 leading-none ${sizeClasses} ${meta.badgeClasses} ${className}`}
+      className={`inline-flex items-center font-display font-semibold whitespace-nowrap shrink-0 leading-none ${sizeClasses} ${meta.badgeClasses} ${className}`}
     >
-      <span
-        className="w-1.5 h-1.5 rounded-full shrink-0"
-        style={{ backgroundColor: meta.dotColor }}
-        aria-hidden="true"
-      />
-      <span>{meta.label}</span>
+      {meta.label}
     </span>
   );
 };
@@ -56,21 +51,16 @@ export const EscrowTimelineMarker: React.FC<EscrowTimelineMarkerProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'px-1.5 py-0.5 text-[10px] gap-1 rounded'
-      : 'px-2 py-0.5 text-[11px] gap-1.5 rounded-md';
+      ? 'px-1.5 py-0.5 text-[10px] rounded'
+      : 'px-2 py-0.5 text-[11px] rounded-md';
 
   return (
     <span
       title={`Expected Escrow Timeline: ${meta.label}`}
       aria-label={`Expected Escrow Timeline: ${meta.label}`}
-      className={`inline-flex items-center font-semibold whitespace-nowrap shrink-0 leading-tight ${sizeClasses} ${meta.markerClasses} ${className}`}
+      className={`inline-flex items-center font-display font-semibold whitespace-nowrap shrink-0 leading-tight ${sizeClasses} ${meta.markerClasses} ${className}`}
     >
-      <span
-        className="w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ backgroundColor: meta.dotColor }}
-        aria-hidden="true"
-      />
-      <span>{meta.label}</span>
+      {meta.label}
     </span>
   );
 };
@@ -134,18 +124,13 @@ export const EscrowTimelineDropdown: React.FC<EscrowTimelineDropdownProps> = ({
           compact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs'
         }`}
       >
-        <span className="flex items-center gap-2 min-w-0">
+        <span className="flex items-center min-w-0">
           {selectedMeta ? (
-            <>
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
-                style={{ backgroundColor: selectedMeta.dotColor }}
-                aria-hidden="true"
-              />
-              <span className="font-semibold text-[#111827] truncate">
-                {selectedMeta.label}
-              </span>
-            </>
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded font-display font-semibold truncate ${selectedMeta.badgeClasses}`}
+            >
+              {selectedMeta.label}
+            </span>
           ) : (
             <span className="font-medium text-[#6B7280] truncate">{placeholder}</span>
           )}
@@ -183,13 +168,10 @@ export const EscrowTimelineDropdown: React.FC<EscrowTimelineDropdownProps> = ({
                     : 'text-[#374151] hover:bg-[#F9FAFB] font-medium'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
-                    style={{ backgroundColor: opt.dotColor }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{opt.label}</span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded font-display font-semibold truncate ${opt.badgeClasses}`}
+                >
+                  {opt.label}
                 </span>
                 {isSelected && <Check className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />}
               </button>
