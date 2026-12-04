@@ -971,10 +971,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               <section className="p-5 sm:p-6 rounded-[9px] border border-[#E8E3D8] bg-cream space-y-4">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D]">
-                      The next step
-                    </div>
-                    <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B] mt-1">
+                    <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
                       Keep things moving
                     </h2>
                     <p className="text-xs text-[#6B7872] mt-0.5">
@@ -1139,10 +1136,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               {/* Quick Note Logger */}
               <section className="p-5 sm:p-6 rounded-[9px] border border-[#E8E3D8] bg-cream space-y-3">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D]">
-                    Keep the thread
-                  </div>
-                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B] mt-1">
+                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
                     Log communication or note
                   </h2>
                 </div>

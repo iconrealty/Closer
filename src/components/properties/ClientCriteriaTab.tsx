@@ -9,23 +9,6 @@ import {
   cleanClientLocations,
 } from '../../utils/zillow';
 import { formatPriceRange, formatCurrency } from '../../utils/formatters';
-import {
-  Search,
-  ExternalLink,
-  Plus,
-  X,
-  Check,
-  MapPin,
-  DollarSign,
-  Bed,
-  Bath,
-  Save,
-  CheckCircle2,
-  SlidersHorizontal,
-  Star,
-  AlertTriangle,
-  Lock,
-} from 'lucide-react';
 
 interface ClientCriteriaTabProps {
   client: Client;
@@ -331,19 +314,13 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-2 text-sm sm:text-xs font-medium">
             {hasUnsavedChanges ? (
-              <>
-                <AlertTriangle className="w-4 h-4 text-rust-600 shrink-0 mt-0.5 sm:mt-0" />
-                <span className="text-olive-900">
-                  <strong className="font-semibold text-rust-700">Unsaved changes</strong> — save search criteria to unlock Zillow, ChatGPT, and page navigation.
-                </span>
-              </>
+              <span className="text-olive-900">
+                <strong className="font-semibold text-rust-700">Unsaved changes</strong> — save search criteria to unlock Zillow, ChatGPT, and page navigation.
+              </span>
             ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0 mt-0.5 sm:mt-0" />
-                <span className="text-tan-600">
-                  {saveSuccessMsg || 'All criteria settings are saved.'}
-                </span>
-              </>
+              <span className="text-tan-600">
+                {saveSuccessMsg || 'All criteria settings are saved.'}
+              </span>
             )}
           </div>
 
@@ -352,13 +329,12 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
               type="button"
               onClick={handleSaveCriteria}
               disabled={isSaving}
-              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                 hasUnsavedChanges
                   ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
                   : 'bg-tan-100 hover:bg-tan-200 text-olive-900 border border-tan-300'
               }`}
             >
-              <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               <span>{isSaving ? 'Saving...' : 'Save Search Criteria'}</span>
             </button>
 
@@ -368,9 +344,8 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 onClick={handleBlockedSearch}
                 aria-disabled="true"
                 title="Save search criteria first to search Zillow"
-                className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
+                className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
               >
-                <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
                 <span>Search Zillow</span>
               </button>
             ) : (
@@ -378,11 +353,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 href={getZillowSearchHref()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-amber-700 hover:bg-amber-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer group"
+                className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-amber-700 hover:bg-amber-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer"
               >
-                <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span>Search Zillow</span>
-                <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85 group-hover:opacity-100" />
               </a>
             )}
 
@@ -392,9 +365,8 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 onClick={handleBlockedSearch}
                 aria-disabled="true"
                 title="Save search criteria first to search ChatGPT"
-                className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
+                className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
               >
-                <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
                 <span>Search ChatGPT</span>
               </button>
             ) : (
@@ -402,11 +374,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                 href={getChatGptSearchHref()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer group"
+                className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer"
               >
-                <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span>Search ChatGPT</span>
-                <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85 group-hover:opacity-100" />
               </a>
             )}
 
@@ -455,10 +425,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D]">
-              The reason for the move
-            </div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B] mt-1">
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
               What matters to {client.firstName || client.name}
             </h3>
           </div>
@@ -484,17 +451,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 pb-3 border-b border-[#EEE9DF]">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-              Their home search
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-                <DollarSign className="w-4 h-4" />
-              </div>
-              <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-                1. Target Budget &amp; Price Range
-              </h3>
-            </div>
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+              Target Budget &amp; Price Range
+            </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
               Select desired price range using presets, the slider, or manual Min / Max inputs.
             </p>
@@ -556,11 +515,8 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap pb-3 border-b border-[#EEE9DF]">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-              Property style
-            </div>
             <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-              2. Type of Property
+              Type of Property
             </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
               Select property types the client is looking for.
@@ -600,29 +556,18 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
           {AVAILABLE_PROPERTY_TYPES.map((type) => {
             const isSelected = selectedPropTypes.includes(type.id);
             return (
-              <div
+              <button
                 key={type.id}
+                type="button"
                 onClick={() => handleTogglePropType(type.id)}
-                className={`min-h-[46px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl sm:rounded-lg border transition-colors cursor-pointer select-none flex items-center justify-between gap-2 ${
+                className={`min-h-[46px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl sm:rounded-lg border transition-colors cursor-pointer select-none flex items-center justify-center text-center text-sm sm:text-xs font-medium ${
                   isSelected
-                    ? 'border-olive-700 bg-olive-50'
-                    : 'border-tan-300 bg-cream hover:border-tan-400 hover:bg-tan-50'
+                    ? 'border-olive-800 bg-olive-700 text-cream'
+                    : 'border-tan-300 bg-cream text-olive-900 hover:border-tan-400 hover:bg-tan-50'
                 }`}
               >
-                <span className="text-sm sm:text-xs font-medium text-olive-900">
-                  {type.label}
-                </span>
-
-                <div
-                  className={`w-5 h-5 sm:w-4 sm:h-4 rounded flex items-center justify-center border shrink-0 transition-colors ${
-                    isSelected
-                      ? 'bg-olive-700 border-olive-700 text-cream'
-                      : 'border-tan-400 bg-cream'
-                  }`}
-                >
-                  {isSelected && <Check className="w-3.5 h-3.5 sm:w-3 sm:h-3 stroke-[2.5]" />}
-                </div>
-              </div>
+                {type.label}
+              </button>
             );
           })}
         </div>
@@ -632,19 +577,11 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap pb-3 border-b border-[#EEE9DF]">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-              Preferred markets
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-                3. Cities &amp; Preferred Markets
-              </h3>
-            </div>
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+              Cities &amp; Preferred Markets
+            </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
-              Tap the star to set the primary city, or tap Zillow on any city to search listings directly.
+              Tap a city name to set it as the primary city, or tap Zillow on any city to search listings directly.
             </p>
           </div>
 
@@ -679,13 +616,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                       type="button"
                       onClick={() => handleSetPrimaryCity(city)}
                       title={isPrimary ? 'Primary search city' : 'Click to make primary city'}
-                      className={`p-1 sm:p-0.5 rounded hover:bg-black/10 transition-colors cursor-pointer ${
-                        isPrimary ? 'text-tan-100' : 'text-tan-400 hover:text-olive-700'
-                      }`}
+                      className="cursor-pointer hover:underline underline-offset-2"
                     >
-                      <Star className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${isPrimary ? 'fill-tan-100' : ''}`} />
+                      {city}
                     </button>
-                    <span>{city}</span>
                     {isPrimary && (
                       <span className="text-xs sm:text-[10px] text-tan-100 font-medium">
                         (Primary)
@@ -695,7 +629,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                       type="button"
                       onClick={() => handleOpenZillowSearch(city)}
                       aria-disabled={hasUnsavedChanges}
-                      className={`inline-flex items-center gap-1 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded-md sm:rounded text-xs sm:text-[11px] font-medium transition-colors ${
+                      className={`inline-flex items-center px-2 py-1 sm:px-1.5 sm:py-0.5 rounded-md sm:rounded text-xs sm:text-[11px] font-medium transition-colors ${
                         hasUnsavedChanges
                           ? 'bg-tan-200/70 text-tan-600 cursor-not-allowed opacity-75'
                           : isPrimary
@@ -708,22 +642,18 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                           : `Search Zillow listings in ${city}`
                       }
                     >
-                      {hasUnsavedChanges ? (
-                        <Lock className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
-                      ) : (
-                        <Search className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
-                      )}
                       <span>Zillow</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRemoveCity(city)}
-                      className={`p-1 sm:p-0.5 rounded hover:bg-black/10 transition-colors cursor-pointer ${
+                      aria-label={`Remove ${city}`}
+                      className={`px-1 rounded hover:bg-black/10 transition-colors cursor-pointer text-sm leading-none ${
                         isPrimary ? 'text-tan-200 hover:text-cream' : 'text-tan-500 hover:text-rust-600'
                       }`}
                       title={`Remove ${city}`}
                     >
-                      <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                      ×
                     </button>
                   </div>
                 );
@@ -753,11 +683,11 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
                   }}
                   className={`min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-lg text-sm sm:text-xs font-medium transition-colors border cursor-pointer select-none ${
                     isAlreadyAdded
-                      ? 'bg-olive-50 text-olive-900 border-olive-200 font-semibold'
+                      ? 'bg-olive-700 text-cream border-olive-800 font-semibold'
                       : 'bg-cream hover:bg-tan-50 text-olive-900 border-tan-300 hover:border-tan-400'
                   }`}
                 >
-                  {isAlreadyAdded ? `✓ ${city}` : `+ ${city}`}
+                  {city}
                 </button>
               );
             })}
@@ -782,9 +712,8 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
           <button
             type="button"
             onClick={() => handleAddCity(newCityInput)}
-            className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream rounded-xl sm:rounded-lg text-sm sm:text-xs font-medium transition-colors cursor-pointer shrink-0"
+            className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream rounded-xl sm:rounded-lg text-sm sm:text-xs font-medium transition-colors cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span>Add City</span>
           </button>
         </div>
@@ -794,17 +723,9 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap pb-3 border-b border-[#EEE9DF]">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-              Home specifications
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-olive-50 text-[#2C484B] flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </div>
-              <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-                4. Bed, Bath, Sqft &amp; Stories
-              </h3>
-            </div>
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+              Bed, Bath, Sqft &amp; Stories
+            </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
               Minimum bedrooms, bathrooms, square footage, and stories preference.
             </p>
@@ -814,9 +735,8 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           {/* Bedrooms */}
           <div>
-            <label className="text-sm sm:text-xs font-medium text-olive-900 mb-2 sm:mb-1.5 flex items-center gap-1.5">
-              <Bed className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-olive-700" />
-              <span>Bedrooms</span>
+            <label className="block text-sm sm:text-xs font-medium text-olive-900 mb-2 sm:mb-1.5">
+              Bedrooms
             </label>
             <div className="grid grid-cols-5 gap-1.5">
               {[1, 2, 3, 4, 5].map((count) => (
@@ -841,9 +761,8 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
 
           {/* Bathrooms */}
           <div>
-            <label className="text-sm sm:text-xs font-medium text-olive-900 mb-2 sm:mb-1.5 flex items-center gap-1.5">
-              <Bath className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-olive-700" />
-              <span>Bathrooms</span>
+            <label className="block text-sm sm:text-xs font-medium text-olive-900 mb-2 sm:mb-1.5">
+              Bathrooms
             </label>
             <div className="grid grid-cols-4 gap-1.5">
               {[1, 2, 3, 4].map((count) => (

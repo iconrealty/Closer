@@ -429,7 +429,7 @@ export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => 
     `DELIVERABLE — STANDARDIZED PDF REPORT:`,
     `- Generate and provide a downloadable PDF report matching the EXACT 4-section format above (zero invented company names, zero Seller Objective/Notes on page 1):`,
     `  * Colors: Deep Slate-Teal #244B52, Dark Ink #203B40, Warm Paper-Cream #FFFDF8 & Linen #F7F4EC, Soft Sage #E9EDE4, Warm Amber-Gold #C48C4E / #A27B4D, Linen Borders #E8E3D8, Muted Slate #5E706E.`,
-    `  * Fonts: Manrope (bold/semibold) for headings/metrics and DM Sans (regular/medium with aligned numerals) for tables and body text.`,
+    `  * Fonts: SF Pro Display / -apple-system (bold/semibold) for headings/metrics and SF Pro Text / Helvetica Neue (regular/medium with aligned numerals) for tables and body text.`,
   ].join('\n');
 };
 
@@ -498,7 +498,7 @@ export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): strin
     `DELIVERABLE — MINIMALISTIC PDF DOCUMENT:`,
     `- Generate and provide a downloadable PDF file with ONLY these 3 clean tables (no invented company/brokerage names, no extra unrequested commentary), styled with our app's exact palette and typography:`,
     `  * Colors: Deep Slate-Teal #244B52 (header bar & table headers), Dark Ink #203B40 (primary text), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (backgrounds), Soft Sage #E9EDE4 (subtle highlight/alternating rows), Warm Amber-Gold #C48C4E / #A27B4D (section kickers & accent rules), Linen Borders #E8E3D8 (thin table dividers), Muted Slate #5E706E (labels & small previous price).`,
-    `  * Fonts: Manrope (semibold/bold) for headings and prices, and DM Sans (regular/medium with aligned numerals) for table cells and labels.`,
+    `  * Fonts: SF Pro Display / -apple-system (semibold/bold) for headings and prices, and SF Pro Text / Helvetica Neue (regular/medium with aligned numerals) for table cells and labels.`,
     `  * Layout: Minimalistic editorial tables with generous margins, thin #E8E3D8 dividers, clickable listing links, and zero clutter.`,
   ]
     .filter(Boolean)

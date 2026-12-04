@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Manrope", "DM Sans", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Elevated Warm Paper-Cream & Structural Linen Neutrals */
   --color-cream: #FFFDF8;
@@ -173,14 +174,14 @@
   color: #25383b;
   background: #f6f3eb;
   overflow-x: hidden;
-  font-family: "DM Sans", sans-serif;
+  font-family: var(--font-sans);
 }
 
 .closer-brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font: 800 24px / 1 "Manrope", sans-serif;
+  font: 800 24px / 1 var(--font-display);
   letter-spacing: -1.4px;
   color: #20454b;
 }
@@ -320,7 +321,7 @@
 }
 
 .hero h1 {
-  font: 600 clamp(56px, 6.2vw, 87px) / 0.99 "Manrope", sans-serif;
+  font: 600 clamp(56px, 6.2vw, 87px) / 0.99 var(--font-display);
   letter-spacing: -5px;
   margin: 30px 0 21px;
   color: #203b40;
@@ -637,7 +638,7 @@
 }
 
 .manifesto h2 {
-  font: 600 clamp(36px, 4.5vw, 58px) / 1.16 "Manrope", sans-serif;
+  font: 600 clamp(36px, 4.5vw, 58px) / 1.16 var(--font-display);
   letter-spacing: -2.5px;
   margin: 22px 0 19px;
   color: #284448;
@@ -664,7 +665,7 @@
 }
 
 .feature-heading h2 {
-  font: 600 44px / 1.12 "Manrope", sans-serif;
+  font: 600 44px / 1.12 var(--font-display);
   letter-spacing: -2px;
   margin-top: 22px;
   color: #25454a;
@@ -684,14 +685,14 @@
 }
 
 .feature-list article > span {
-  font: 12px "DM Sans", sans-serif;
+  font: 12px var(--font-sans);
   color: #b58b5d;
   padding-top: 3px;
 }
 
 .feature-list h3 {
   margin: 0 0 7px;
-  font: 700 16px "Manrope", sans-serif;
+  font: 700 16px var(--font-display);
   color: #29474a;
 }
 
@@ -721,7 +722,7 @@
 }
 
 .landing-cta h2 {
-  font: 600 45px / 1.15 "Manrope", sans-serif;
+  font: 600 45px / 1.15 var(--font-display);
   letter-spacing: -2px;
   margin: 17px 0 0;
 }
@@ -929,7 +930,7 @@
   display: grid;
   grid-template-columns: minmax(300px, 0.8fr) 1.2fr;
   background: #f7f4ec;
-  font-family: "DM Sans", sans-serif;
+  font-family: var(--font-sans);
 }
 
 .auth-side {
@@ -980,7 +981,7 @@
 }
 
 .auth-quote h1 {
-  font: 600 clamp(45px, 5.3vw, 68px) / 1.05 "Manrope", sans-serif;
+  font: 600 clamp(45px, 5.3vw, 68px) / 1.05 var(--font-display);
   letter-spacing: -3px;
   margin: 21px 0 14px;
   color: #f7f4ec;
