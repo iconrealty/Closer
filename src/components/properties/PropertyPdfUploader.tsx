@@ -256,9 +256,9 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
   };
 
   return (
-    <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-3.5">
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EEE9DF]">
-        <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+    <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-3.5">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E2E6EC]">
+        <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
           CMA &amp; Property PDF
         </h3>
         <div className="flex items-center gap-2">
@@ -268,7 +268,7 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
             </span>
           )}
           {pdfs.length > 0 && (
-            <span className="px-2.5 py-0.5 rounded-full bg-[#EFEBE0] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#ECEFF3] text-[#475569] text-[11px] font-semibold tabular-nums">
               {pdfs.length} {pdfs.length === 1 ? 'PDF' : 'PDFs'}
             </span>
           )}
@@ -350,7 +350,7 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
             return (
               <div
                 key={pdf.id}
-                className="bg-tan-50/70 border border-[#E8E3D8] rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                className="bg-tan-50/70 border border-[#E2E6EC] rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
               >
                 <div className="min-w-0">
                   <p
@@ -409,10 +409,10 @@ export const PropertyPdfUploader: React.FC<PropertyPdfUploaderProps> = ({ client
           aria-label={`PDF Preview: ${previewItem.pdf.name}`}
         >
           <div
-            className="bg-cream border border-[#E8E3D8] rounded-xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden"
+            className="bg-cream border border-[#E2E6EC] rounded-xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#EEE9DF] flex items-center justify-between gap-3 bg-[#FAF8F2]">
+            <div className="px-4 py-3 border-b border-[#E2E6EC] flex items-center justify-between gap-3 bg-[#F4F5F7]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="text-sm font-semibold text-olive-900 truncate">
                   {previewItem.pdf.name}

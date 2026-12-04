@@ -5,38 +5,38 @@
   --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Elevated Warm Paper-Cream & Structural Linen Neutrals */
-  --color-cream: #FFFDF8;
-  --color-tan-50: #F7F4EC;
-  --color-tan-100: #F0ECE2;
-  --color-tan-200: #E8E3D8;
-  --color-tan-300: #DCD8CD;
-  --color-tan-400: #9CA49B;
-  --color-tan-500: #7C8780;
-  --color-tan-600: #5E706E;
+  /* Follow Up Boss Clean White Cards & Cool-Gray Workspace Neutrals */
+  --color-cream: #FFFFFF;
+  --color-tan-50: #F4F5F7;
+  --color-tan-100: #ECEFF3;
+  --color-tan-200: #E2E6EC;
+  --color-tan-300: #CBD2DC;
+  --color-tan-400: #94A3B8;
+  --color-tan-500: #64748B;
+  --color-tan-600: #475569;
 
-  /* Deep Slate-Teal Brand & Ink Palette */
-  --color-olive-50: #E9EDE4;
-  --color-olive-100: #DFE5D9;
-  --color-olive-200: #CBD6CB;
-  --color-olive-600: #355459;
-  --color-olive-700: #244B52;
-  --color-olive-800: #1F4248;
-  --color-olive-900: #203B40;
+  /* Follow Up Boss Cobalt Blue Brand & Slate Ink Palette */
+  --color-olive-50: #EFF6FF;
+  --color-olive-100: #DBEAFE;
+  --color-olive-200: #BFDBFE;
+  --color-olive-600: #2563EB;
+  --color-olive-700: #2563EB;
+  --color-olive-800: #1D4ED8;
+  --color-olive-900: #111827;
 
-  /* Warm Amber-Gold Accents */
-  --color-amber-50: #F2E7D5;
-  --color-amber-200: #E3B87F;
-  --color-amber-500: #C48C4E;
-  --color-amber-600: #BD8958;
-  --color-amber-700: #A27B4D;
-  --color-amber-800: #9A7248;
+  /* Clean Amber Accents */
+  --color-amber-50: #FEF3C7;
+  --color-amber-200: #FDE68A;
+  --color-amber-500: #F59E0B;
+  --color-amber-600: #D97706;
+  --color-amber-700: #B45309;
+  --color-amber-800: #92400E;
 
-  /* Warm Terracotta Rust for Overdue / Destructive */
-  --color-rust-50: #F7E8E2;
-  --color-rust-200: #E8C6BA;
-  --color-rust-600: #AD4D40;
-  --color-rust-700: #933B30;
+  /* Clean Red for Overdue / Destructive */
+  --color-rust-50: #FEF2F2;
+  --color-rust-200: #FECACA;
+  --color-rust-600: #DC2626;
+  --color-rust-700: #B91C1C;
 }
 
 @layer base {
@@ -134,7 +134,7 @@
   }
 }
 
-/* Crisp, minimal sage-slate scrollbar */
+/* Crisp, minimal slate scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -143,11 +143,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(124, 135, 128, 0.25);
+  background: rgba(100, 116, 139, 0.25);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 135, 128, 0.45);
+  background: rgba(100, 116, 139, 0.45);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -1071,8 +1071,8 @@
     min-height: 0 !important;
     width: 100% !important;
     overflow: visible !important;
-    background: #FFFDF8 !important;
-    color: #203B40 !important;
+    background: #FFFFFF !important;
+    color: #111827 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -1087,7 +1087,7 @@
     overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
-    background: #FFFDF8 !important;
+    background: #FFFFFF !important;
   }
 
   .cma-print-break-avoid {

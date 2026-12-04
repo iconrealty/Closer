@@ -308,7 +308,7 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
         className={`p-3.5 sm:p-4 rounded-[9px] border transition-colors space-y-3 ${
           hasUnsavedChanges
             ? 'bg-amber-50/75 border-amber-500/45'
-            : 'bg-cream border-[#E8E3D8]'
+            : 'bg-cream border-[#E2E6EC]'
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -422,10 +422,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       </div>
 
       {/* THE REASON FOR THEIR MOVE */}
-      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-2.5">
+      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
               What matters to {client.firstName || client.name}
             </h3>
           </div>
@@ -448,10 +448,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       </div>
 
       {/* SECTION 1: TARGET BUDGET & PRICE RANGE */}
-      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 pb-3 border-b border-[#EEE9DF]">
+      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 pb-3 border-b border-[#E2E6EC]">
           <div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
               Target Budget &amp; Price Range
             </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
@@ -512,10 +512,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       </div>
 
       {/* SECTION 2: TYPE OF PROPERTY */}
-      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap pb-3 border-b border-[#EEE9DF]">
+      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap pb-3 border-b border-[#E2E6EC]">
           <div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
               Type of Property
             </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
@@ -574,10 +574,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       </div>
 
       {/* SECTION 3: CITIES & LOCATIONS */}
-      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap pb-3 border-b border-[#EEE9DF]">
+      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 flex-wrap pb-3 border-b border-[#E2E6EC]">
           <div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
               Cities &amp; Preferred Markets
             </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">
@@ -720,10 +720,10 @@ export const ClientCriteriaTab: React.FC<ClientCriteriaTabProps> = ({
       </div>
 
       {/* SECTION 4: BEDROOMS, BATHROOMS, SQFT & STORIES */}
-      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="flex items-start justify-between gap-4 flex-wrap pb-3 border-b border-[#EEE9DF]">
+      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="flex items-start justify-between gap-4 flex-wrap pb-3 border-b border-[#E2E6EC]">
           <div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
               Bed, Bath, Sqft &amp; Stories
             </h3>
             <p className="text-sm sm:text-xs text-tan-500 mt-1">

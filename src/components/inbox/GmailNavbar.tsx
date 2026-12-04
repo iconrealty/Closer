@@ -88,11 +88,11 @@ export const GmailNavbar: React.FC<GmailNavbarProps> = ({
             }}
             title="closer."
           >
-            <span className="grid place-items-center w-7 h-7 rounded-[9px_9px_9px_3px] bg-olive-700 text-cream shrink-0">
+            <span className="grid place-items-center w-7 h-7 rounded-[9px_9px_9px_3px] bg-[#1E242B] text-white shrink-0">
               <Home className="w-3.5 h-3.5" />
             </span>
             <span className="font-display text-xl md:text-lg font-extrabold tracking-[-0.04em] text-olive-900 leading-none">
-              closer<span className="text-amber-500">.</span>
+              closer<span className="text-[#2563EB]">.</span>
             </span>
           </button>
         </div>

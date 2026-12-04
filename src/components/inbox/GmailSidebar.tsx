@@ -98,15 +98,15 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
   const navItemClass = (isActive: boolean) =>
     `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
       isActive
-        ? 'bg-white/12 text-cream font-semibold'
-        : 'text-olive-100/85 hover:text-cream hover:bg-white/8'
+        ? 'bg-[#2B333E] text-white font-semibold'
+        : 'text-[#CBD5E1] hover:text-white hover:bg-white/[0.06]'
     }`;
 
   const iconClass = (isActive: boolean) =>
-    `w-4 h-4 ${isActive ? 'text-amber-200' : 'text-olive-200/75'}`;
+    `w-4 h-4 ${isActive ? 'text-[#60A5FA]' : 'text-[#94A3B8]'}`;
 
   return (
-    <aside className="w-64 bg-olive-800 text-olive-100 border-r border-olive-900 flex flex-col h-[calc(100dvh-3.5rem)] select-none shrink-0 overflow-y-auto">
+    <aside className="w-64 bg-[#1E242B] text-[#E2E8F0] border-r border-[#14191F] flex flex-col h-[calc(100dvh-3.5rem)] select-none shrink-0 overflow-y-auto">
       {/* 1. Minimal Compose Button */}
       <div className="p-3">
         <button
@@ -115,7 +115,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             setIsAddModalOpen(true);
             if (onCloseMobile) onCloseMobile();
           }}
-          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-amber-50 hover:bg-cream text-olive-900 rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[2]" />
           <span>Add Lead</span>
@@ -133,7 +133,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <LayoutGrid className={iconClass(selectedFolder === 'dashboard')} />
             <span>Dashboard</span>
           </div>
-          <span className="text-[11px] tabular-nums text-olive-200/75">{clients.length}</span>
+          <span className="text-[11px] tabular-nums text-[#94A3B8]">{clients.length}</span>
         </button>
 
         <button
@@ -146,7 +146,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <span>Follow-Through</span>
           </div>
           {(overdueCount + dueTodayCount + newLeadsCount) > 0 && (
-            <span className="text-[11px] tabular-nums text-amber-200 font-semibold">
+            <span className="text-[11px] tabular-nums text-[#60A5FA] font-semibold">
               {overdueCount + dueTodayCount + newLeadsCount}
             </span>
           )}
@@ -163,9 +163,9 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
           </div>
         </button>
 
-        <div className="my-1.5 border-t border-white/12" />
+        <div className="my-1.5 border-t border-white/10" />
 
-        <div className="px-3 py-1 text-[10px] font-semibold tracking-wider text-olive-200/65 uppercase">
+        <div className="px-3 py-1 text-[10px] font-semibold tracking-wider text-[#94A3B8] uppercase">
           Buyers &amp; Sellers
         </div>
 
@@ -178,7 +178,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <KeyRound className={iconClass(selectedFolder === 'buyers')} />
             <span>Buyers Only</span>
           </div>
-          <span className="text-[11px] tabular-nums text-olive-200/75">{buyersCount}</span>
+          <span className="text-[11px] tabular-nums text-[#94A3B8]">{buyersCount}</span>
         </button>
 
         <button
@@ -190,10 +190,10 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <Tag className={iconClass(selectedFolder === 'sellers')} />
             <span>Sellers Only</span>
           </div>
-          <span className="text-[11px] tabular-nums text-olive-200/75">{sellersCount}</span>
+          <span className="text-[11px] tabular-nums text-[#94A3B8]">{sellersCount}</span>
         </button>
 
-        <div className="my-1.5 border-t border-white/12" />
+        <div className="my-1.5 border-t border-white/10" />
 
         {/* All inboxes */}
         <button
@@ -205,7 +205,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <Layers className={iconClass(selectedFolder === 'all_inbox')} />
             <span>All inboxes</span>
           </div>
-          <span className="text-[11px] tabular-nums text-olive-200/75">{allActiveCount}</span>
+          <span className="text-[11px] tabular-nums text-[#94A3B8]">{allActiveCount}</span>
         </button>
 
         {/* Overdue */}
@@ -215,11 +215,11 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
           className={navItemClass(selectedFolder === 'overdue')}
         >
           <div className="flex items-center gap-2.5">
-            <AlertCircle className={`w-4 h-4 ${overdueCount > 0 ? 'text-rust-200' : 'text-olive-200/65'}`} />
+            <AlertCircle className={`w-4 h-4 ${overdueCount > 0 ? 'text-red-400' : 'text-[#94A3B8]'}`} />
             <span>Catch Up (Overdue)</span>
           </div>
           {overdueCount > 0 && (
-            <span className="text-[11px] tabular-nums font-semibold text-rust-200">
+            <span className="text-[11px] tabular-nums font-semibold text-red-400">
               {overdueCount}
             </span>
           )}
@@ -232,11 +232,11 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
           className={navItemClass(selectedFolder === 'today')}
         >
           <div className="flex items-center gap-2.5">
-            <Clock className={`w-4 h-4 ${dueTodayCount > 0 ? 'text-amber-200' : 'text-olive-200/65'}`} />
+            <Clock className={`w-4 h-4 ${dueTodayCount > 0 ? 'text-[#60A5FA]' : 'text-[#94A3B8]'}`} />
             <span>Due Today</span>
           </div>
           {dueTodayCount > 0 && (
-            <span className="text-[11px] tabular-nums font-semibold text-amber-200">
+            <span className="text-[11px] tabular-nums font-semibold text-[#60A5FA]">
               {dueTodayCount}
             </span>
           )}
@@ -253,7 +253,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <span>Active Showings</span>
           </div>
           {activeShowingCount > 0 && (
-            <span className="text-[11px] tabular-nums text-olive-200/75">{activeShowingCount}</span>
+            <span className="text-[11px] tabular-nums text-[#94A3B8]">{activeShowingCount}</span>
           )}
         </button>
 
@@ -268,7 +268,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <span>Under Contract</span>
           </div>
           {underContractCount > 0 && (
-            <span className="text-[11px] tabular-nums text-olive-200/75">{underContractCount}</span>
+            <span className="text-[11px] tabular-nums text-[#94A3B8]">{underContractCount}</span>
           )}
         </button>
 
@@ -283,7 +283,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <span>New Leads</span>
           </div>
           {newLeadsCount > 0 && (
-            <span className="text-[11px] tabular-nums text-olive-200/75">{newLeadsCount}</span>
+            <span className="text-[11px] tabular-nums text-[#94A3B8]">{newLeadsCount}</span>
           )}
         </button>
 
@@ -298,16 +298,16 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <span>Closed Deals</span>
           </div>
           {closedCount > 0 && (
-            <span className="text-[11px] tabular-nums text-olive-200/75">{closedCount}</span>
+            <span className="text-[11px] tabular-nums text-[#94A3B8]">{closedCount}</span>
           )}
         </button>
       </div>
 
-      <div className="my-2 border-t border-white/12" />
+      <div className="my-2 border-t border-white/10" />
 
       {/* 3. Relevant Information */}
       <div className="px-2 py-1">
-        <div className="px-3 py-1 text-[10px] font-semibold tracking-wider text-olive-200/65 uppercase">
+        <div className="px-3 py-1 text-[10px] font-semibold tracking-wider text-[#94A3B8] uppercase">
           Views
         </div>
 
@@ -320,7 +320,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <Users className={iconClass(selectedFolder === 'all_contacts')} />
             <span>All Contacts</span>
           </div>
-          <span className="text-[11px] tabular-nums text-olive-200/75">{clients.length}</span>
+          <span className="text-[11px] tabular-nums text-[#94A3B8]">{clients.length}</span>
         </button>
 
         <button
@@ -333,7 +333,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
             <span>Properties to Show</span>
           </div>
           {totalPropertiesToShow > 0 && (
-            <span className="text-[11px] tabular-nums text-olive-200/75">{totalPropertiesToShow}</span>
+            <span className="text-[11px] tabular-nums text-[#94A3B8]">{totalPropertiesToShow}</span>
           )}
         </button>
 
@@ -349,11 +349,11 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
         </button>
       </div>
 
-      <div className="my-2 border-t border-white/12" />
+      <div className="my-2 border-t border-white/10" />
 
       {/* 4. Filter Tags */}
       <div className="px-2 py-1 flex-1">
-        <div className="px-3 py-1 text-[10px] font-semibold tracking-wider text-olive-200/65 uppercase">
+        <div className="px-3 py-1 text-[10px] font-semibold tracking-wider text-[#94A3B8] uppercase">
           Filters
         </div>
 
@@ -362,15 +362,15 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
           onClick={() => onSelectPriorityFilter(selectedPriorityFilter === 'hot' ? 'all' : 'hot')}
           className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
             selectedPriorityFilter === 'hot'
-              ? 'bg-white/12 text-cream font-semibold'
-              : 'text-olive-100/85 hover:text-cream hover:bg-white/8'
+              ? 'bg-[#2B333E] text-white font-semibold'
+              : 'text-[#CBD5E1] hover:text-white hover:bg-white/[0.06]'
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-200" />
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
             <span>Hot Priority</span>
           </div>
-          <span className="text-[10px] tabular-nums text-olive-200/75">{hotCount}</span>
+          <span className="text-[10px] tabular-nums text-[#94A3B8]">{hotCount}</span>
         </button>
 
         <button
@@ -378,15 +378,15 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
           onClick={() => onSelectPriorityFilter(selectedPriorityFilter === 'warm' ? 'all' : 'warm')}
           className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
             selectedPriorityFilter === 'warm'
-              ? 'bg-white/12 text-cream font-semibold'
-              : 'text-olive-100/85 hover:text-cream hover:bg-white/8'
+              ? 'bg-[#2B333E] text-white font-semibold'
+              : 'text-[#CBD5E1] hover:text-white hover:bg-white/[0.06]'
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-olive-200/75" />
+            <span className="w-2 h-2 rounded-full bg-[#60A5FA]" />
             <span>Warm Priority</span>
           </div>
-          <span className="text-[10px] tabular-nums text-olive-200/75">{warmCount}</span>
+          <span className="text-[10px] tabular-nums text-[#94A3B8]">{warmCount}</span>
         </button>
 
         <div className="pt-2 px-3 flex items-center gap-1.5">
@@ -397,8 +397,8 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
               onClick={() => onSelectTypeFilter(type)}
               className={`px-2 py-0.5 rounded text-[10px] font-medium capitalize transition-colors cursor-pointer ${
                 selectedTypeFilter === type
-                  ? 'bg-amber-50 text-olive-900 font-semibold'
-                  : 'text-olive-200/80 hover:bg-white/10 hover:text-cream'
+                  ? 'bg-[#2563EB] text-white font-semibold'
+                  : 'text-[#94A3B8] hover:bg-white/[0.08] hover:text-white'
               }`}
             >
               {type}

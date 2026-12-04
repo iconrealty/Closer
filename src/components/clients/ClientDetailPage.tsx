@@ -401,7 +401,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             className={`inline-flex items-center gap-1.5 text-xs font-bold min-h-[40px] sm:min-h-0 py-1 -ml-1 px-1.5 rounded-md transition-colors ${
               hasUnsavedCriteria
                 ? 'text-tan-400 cursor-not-allowed'
-                : 'text-[#8D704F] hover:text-olive-700 cursor-pointer'
+                : 'text-[#64748B] hover:text-olive-700 cursor-pointer'
             }`}
             title={
               hasUnsavedCriteria
@@ -422,7 +422,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               className={`min-h-[36px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                 isEditingContact
                   ? 'bg-olive-700 border-olive-700 text-cream'
-                  : 'bg-transparent border-[#DCD8CD] text-[#355459] hover:bg-[#F1EEE6]'
+                  : 'bg-white border-[#CBD2DC] text-[#334155] hover:bg-[#F4F5F7]'
               }`}
             >
               <Edit2 className="w-3.5 h-3.5" />
@@ -471,15 +471,15 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             {/* Avatar */}
             <div className="flex items-start gap-3.5 sm:gap-4 min-w-0 flex-1">
-              <div className="w-[52px] h-[52px] rounded-full bg-[#D6E0D5] text-[#3C5A56] font-display font-bold text-[15px] grid place-items-center shrink-0 mt-0.5">
+              <div className="w-[52px] h-[52px] rounded-full bg-[#DBEAFE] text-[#1D4ED8] font-display font-bold text-[15px] grid place-items-center shrink-0 mt-0.5">
                 {getInitials(client)}
               </div>
 
               <div className="min-w-0 flex-1">
                 {/* Overline: Type · Source · Added · Last touch */}
-                <div className="flex items-center flex-wrap gap-x-2 gap-y-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5D6B64]">
+                <div className="flex items-center flex-wrap gap-x-2 gap-y-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#64748B]">
                   <span>{CLIENT_TYPE_LABELS[client.type] || client.type}</span>
-                  <span aria-hidden="true" className="text-[#B4A38C]">
+                  <span aria-hidden="true" className="text-[#94A3B8]">
                     ·
                   </span>
                   <label className="inline-flex items-center gap-1.5">
@@ -497,7 +497,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                         showToast('Source updated');
                       }}
                       aria-label="Client source"
-                      className="bg-[#F8F8F1] hover:bg-cream border border-[#D5DDD2] rounded px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-[#2A484B] cursor-pointer focus:outline-none focus:border-olive-700"
+                      className="bg-white hover:bg-[#F8FAFC] border border-[#CBD2DC] rounded px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-[#111827] cursor-pointer focus:outline-none focus:border-olive-700"
                     >
                       {LEAD_SOURCE_OPTIONS.map((option) => (
                         <option key={option} value={option}>
@@ -506,13 +506,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       ))}
                     </select>
                   </label>
-                  <span aria-hidden="true" className="text-[#B4A38C]">
+                  <span aria-hidden="true" className="text-[#94A3B8]">
                     ·
                   </span>
                   <span className="tabular-nums">
                     Added {formatDate(client.createdAt)}
                   </span>
-                  <span aria-hidden="true" className="text-[#B4A38C]">
+                  <span aria-hidden="true" className="text-[#94A3B8]">
                     ·
                   </span>
                   <span className="tabular-nums">
@@ -522,7 +522,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
                 {/* Title + Priority Star OR Color-Coded Escrow Timeline Marker */}
                 <div className="flex items-center flex-wrap gap-2 min-w-0 mt-1 mb-2">
-                  <h1 className="font-display text-2xl sm:text-[27px] leading-tight font-semibold tracking-[-0.03em] text-[#2A484B] truncate">
+                  <h1 className="font-display text-2xl sm:text-[27px] leading-tight font-semibold tracking-[-0.03em] text-[#111827] truncate">
                     {formatClientDisplayName(client)}
                   </h1>
                   {getEscrowTimelineMeta(client.expectedEscrowTimeline) ? (
@@ -536,13 +536,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       onClick={handleTogglePriority}
                       title={isHot ? 'Hot priority' : 'Standard priority'}
                       aria-label={isHot ? 'Hot priority' : 'Standard priority'}
-                      className="p-1 text-[#5E6E66]/50 hover:text-amber-600 transition-colors cursor-pointer shrink-0"
+                      className="p-1 text-[#64748B]/60 hover:text-amber-600 transition-colors cursor-pointer shrink-0"
                     >
                       <Star
                         className={`w-4 h-4 ${
                           isHot
                             ? 'fill-amber-500 text-amber-500'
-                            : 'text-[#5E6E66]/45'
+                            : 'text-[#64748B]/50'
                         }`}
                       />
                     </button>
@@ -556,9 +556,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       type="button"
                       onClick={() => onOpenCompose(client, 'email')}
                       title="Click to send email"
-                      className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-medium text-[#4F615A] hover:text-[#244B52] hover:underline underline-offset-4 transition-colors cursor-pointer min-h-[34px] sm:min-h-0 max-w-full"
+                      className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-medium text-[#475569] hover:text-[#2563EB] hover:underline underline-offset-4 transition-colors cursor-pointer min-h-[34px] sm:min-h-0 max-w-full"
                     >
-                      <Mail className="w-3.5 h-3.5 text-[#536860] shrink-0" />
+                      <Mail className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                       <span className="truncate">{client.email}</span>
                     </button>
                   )}
@@ -568,9 +568,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       type="button"
                       onClick={() => onOpenCompose(client, 'sms')}
                       title="Click to text or call"
-                      className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-medium text-[#4F615A] hover:text-[#244B52] hover:underline underline-offset-4 transition-colors cursor-pointer min-h-[34px] sm:min-h-0"
+                      className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-medium text-[#475569] hover:text-[#2563EB] hover:underline underline-offset-4 transition-colors cursor-pointer min-h-[34px] sm:min-h-0"
                     >
-                      <Phone className="w-3.5 h-3.5 text-[#536860] shrink-0" />
+                      <Phone className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                       <span className="tabular-nums">{client.phone}</span>
                     </button>
                   )}
@@ -578,7 +578,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
                 {/* Secondary Contact Line (if present) */}
                 {client.hasSecondaryContact && client.secondaryContact && (
-                  <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-[#5A6A63] pt-1.5">
+                  <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-[#475569] pt-1.5">
                     <span>
                       {client.secondaryContact.firstName}{' '}
                       {client.secondaryContact.lastName} (
@@ -588,9 +588,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenCompose(client, 'sms')}
-                        className="inline-flex items-center gap-1 text-[#3C5650] hover:text-[#244B52] hover:underline underline-offset-4 tabular-nums cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[#334155] hover:text-[#2563EB] hover:underline underline-offset-4 tabular-nums cursor-pointer"
                       >
-                        <Phone className="w-3 h-3 text-[#536860]" />
+                        <Phone className="w-3 h-3 text-[#64748B]" />
                         <span>{client.secondaryContact.phone}</span>
                       </button>
                     )}
@@ -598,9 +598,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenCompose(client, 'email')}
-                        className="inline-flex items-center gap-1 text-[#3C5650] hover:text-[#244B52] hover:underline underline-offset-4 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[#334155] hover:text-[#2563EB] hover:underline underline-offset-4 cursor-pointer"
                       >
-                        <Mail className="w-3 h-3 text-[#536860]" />
+                        <Mail className="w-3 h-3 text-[#64748B]" />
                         <span>{client.secondaryContact.email}</span>
                       </button>
                     )}
@@ -612,7 +612,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             {/* Right Column: WHERE THINGS STAND & EXPECTED ESCROW TIMELINE */}
             <div className="sm:w-56 shrink-0 pt-2 sm:pt-0 border-t border-olive-200/60 sm:border-t-0 space-y-2.5">
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#66756B] mb-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#64748B] mb-1.5">
                   Where things stand
                 </label>
                 <select
@@ -624,7 +624,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                     }
                   }}
                   aria-label="Client stage"
-                  className="w-full min-h-[38px] sm:min-h-0 text-xs bg-[#F8F8F1] border border-[#D5DDD2] hover:border-[#355459]/40 rounded-md px-3 py-2 text-[#385453] font-semibold cursor-pointer focus:outline-none focus:border-olive-700"
+                  className="w-full min-h-[38px] sm:min-h-0 text-xs bg-white border border-[#CBD2DC] hover:border-[#2563EB]/50 rounded-md px-3 py-2 text-[#111827] font-semibold cursor-pointer focus:outline-none focus:border-olive-700"
                 >
                   <option value="new_lead">New Lead</option>
                   <option value="contacted">Contacted</option>
@@ -636,7 +636,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#66756B] mb-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[#64748B] mb-1.5">
                   Expected Escrow Timeline
                 </label>
                 <EscrowTimelineDropdown
@@ -666,7 +666,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
 
         {/* Optional Inline Edit Contact Form */}
         {isEditingContact && (
-          <div className="p-4 sm:p-5 bg-cream border border-[#E8E3D8] rounded-[9px] text-xs space-y-3">
+          <div className="p-4 sm:p-5 bg-cream border border-[#E2E6EC] rounded-[9px] text-xs space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               <div>
                 <label className="text-[11px] text-tan-600 font-semibold block mb-1">
@@ -836,10 +836,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           </div>
         )}
 
-        {/* 3. Replit-Style Minimalist Tabs (.followup-tabs with #BC8D5C active underline) */}
+        {/* 3. Minimalist Tabs (.followup-tabs with Follow Up Boss blue active underline) */}
         <nav
           aria-label="Client details tabs"
-          className="no-print flex items-center border-b border-[#E4DFD4] gap-6 sm:gap-7 text-sm sm:text-[13px] select-none overflow-x-auto no-scrollbar"
+          className="no-print flex items-center border-b border-[#E2E6EC] gap-6 sm:gap-7 text-sm sm:text-[13px] select-none overflow-x-auto no-scrollbar"
         >
           {(client.type === 'seller' || client.type === 'buyer_seller') && (
             <>
@@ -854,10 +854,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                 }
                 className={`relative min-h-[44px] sm:min-h-0 py-3 transition-colors whitespace-nowrap shrink-0 font-semibold ${
                   activeTab === 'seller_property'
-                    ? 'text-[#2B4A4D] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#BC8D5C]'
+                    ? 'text-[#111827] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#2563EB]'
                     : hasUnsavedCriteria
                     ? 'text-tan-400 cursor-not-allowed'
-                    : 'text-[#68736D] hover:text-[#2B4A4D] cursor-pointer'
+                    : 'text-[#64748B] hover:text-[#111827] cursor-pointer'
                 }`}
               >
                 Property Information
@@ -877,10 +877,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               }
               className={`relative min-h-[44px] sm:min-h-0 py-3 transition-colors whitespace-nowrap shrink-0 font-semibold ${
                 activeTab === 'criteria'
-                  ? 'text-[#2B4A4D] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#BC8D5C]'
+                  ? 'text-[#111827] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#2563EB]'
                   : hasUnsavedCriteria
                   ? 'text-tan-400 cursor-not-allowed'
-                  : 'text-[#68736D] hover:text-[#2B4A4D] cursor-pointer'
+                  : 'text-[#64748B] hover:text-[#111827] cursor-pointer'
               }`}
             >
               {client.type === 'buyer_seller' ? 'Buyer Criteria & Search' : 'Criteria & Search'}
@@ -894,14 +894,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             title={hasUnsavedCriteria ? 'Save search criteria before switching tabs' : undefined}
             className={`relative min-h-[44px] sm:min-h-0 py-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 font-semibold ${
               activeTab === 'properties'
-                ? 'text-[#2B4A4D] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#BC8D5C]'
+                ? 'text-[#111827] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#2563EB]'
                 : hasUnsavedCriteria
                 ? 'text-tan-400 cursor-not-allowed'
-                : 'text-[#68736D] hover:text-[#2B4A4D] cursor-pointer'
+                : 'text-[#64748B] hover:text-[#111827] cursor-pointer'
             }`}
           >
             <span>Properties</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#EFEBE0] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-[#ECEFF3] text-[#475569] text-[11px] font-semibold tabular-nums">
               {sentCount}
             </span>
           </button>
@@ -913,10 +913,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             title={hasUnsavedCriteria ? 'Save search criteria before switching tabs' : undefined}
             className={`relative min-h-[44px] sm:min-h-0 py-3 transition-colors whitespace-nowrap shrink-0 font-semibold ${
               activeTab === 'follow_up'
-                ? 'text-[#2B4A4D] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#BC8D5C]'
+                ? 'text-[#111827] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#2563EB]'
                 : hasUnsavedCriteria
                 ? 'text-tan-400 cursor-not-allowed'
-                : 'text-[#68736D] hover:text-[#2B4A4D] cursor-pointer'
+                : 'text-[#64748B] hover:text-[#111827] cursor-pointer'
             }`}
           >
             Follow-Up &amp; Notes
@@ -929,14 +929,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
             title={hasUnsavedCriteria ? 'Save search criteria before switching tabs' : undefined}
             className={`relative min-h-[44px] sm:min-h-0 py-3 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 font-semibold ${
               activeTab === 'activity'
-                ? 'text-[#2B4A4D] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#BC8D5C]'
+                ? 'text-[#111827] cursor-pointer after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#2563EB]'
                 : hasUnsavedCriteria
                 ? 'text-tan-400 cursor-not-allowed'
-                : 'text-[#68736D] hover:text-[#2B4A4D] cursor-pointer'
+                : 'text-[#64748B] hover:text-[#111827] cursor-pointer'
             }`}
           >
             <span>History</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#EFEBE0] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-[#ECEFF3] text-[#475569] text-[11px] font-semibold tabular-nums">
               {client.activity.length}
             </span>
           </button>
@@ -968,13 +968,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           {activeTab === 'follow_up' && (
             <div className="max-w-3xl space-y-5">
               {/* Next Follow-Up */}
-              <section className="p-5 sm:p-6 rounded-[9px] border border-[#E8E3D8] bg-cream space-y-4">
+              <section className="p-5 sm:p-6 rounded-[9px] border border-[#E2E6EC] bg-cream space-y-4">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
-                    <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+                    <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
                       Keep things moving
                     </h2>
-                    <p className="text-xs text-[#6B7872] mt-0.5">
+                    <p className="text-xs text-[#64748B] mt-0.5">
                       Schedules when this client surfaces in Dashboard Due Today / Catch Up, Daily Queue, Assistant rail, and logs to History.
                     </p>
                   </div>
@@ -983,14 +983,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                     <button
                       type="button"
                       onClick={handleCompleteFollowUp}
-                      className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-transparent hover:bg-[#F1EEE6] border border-[#DCD8CD] text-[#355459] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                      className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-white hover:bg-[#F4F5F7] border border-[#CBD2DC] text-[#334155] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
                     >
                       Mark Step Done
                     </button>
                     <button
                       type="button"
                       onClick={handleMarkContactedToday}
-                      className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-transparent hover:bg-[#F1EEE6] border border-[#DCD8CD] text-[#355459] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                      className="min-h-[38px] sm:min-h-0 px-3 py-1.5 bg-white hover:bg-[#F4F5F7] border border-[#CBD2DC] text-[#334155] rounded-lg text-xs font-semibold cursor-pointer transition-colors"
                     >
                       Mark Touched Today
                     </button>
@@ -1001,10 +1001,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                 {(() => {
                   const rel = getRelativeDaysLabel(client.nextFollowUpDate);
                   return (
-                    <div className="rounded-lg border border-[#E6E0D3] bg-[#F8F6F0] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="rounded-lg border border-[#E2E6EC] bg-[#F8FAFC] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8D704F]">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]">
                             Scheduled Plan
                           </span>
                           <span
@@ -1013,13 +1013,13 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                                 ? 'bg-rust-50 text-rust-700 border border-rust-200'
                                 : rel.isToday
                                 ? 'bg-olive-100 text-olive-800 border border-olive-200'
-                                : 'bg-cream text-[#355459] border border-[#E3DED3]'
+                                : 'bg-cream text-[#334155] border border-[#CBD2DC]'
                             }`}
                           >
                             {rel.label} ({client.nextFollowUpDate})
                           </span>
                         </div>
-                        <p className="text-[#2C484B] font-medium break-words">
+                        <p className="text-[#111827] font-medium break-words">
                           {client.nextFollowUpNote?.trim()
                             ? client.nextFollowUpNote
                             : 'No next step note saved yet.'}
@@ -1038,7 +1038,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                 })()}
 
                 {client.stage === 'new_lead' && (
-                  <p className="text-[11px] text-[#7D6C56] bg-[#FAF6EC] border border-[#EAE0C8] rounded-md px-3 py-2">
+                  <p className="text-[11px] text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] rounded-md px-3 py-2">
                     This client is currently in <strong>New Lead</strong> stage, so they appear in <strong>New Leads</strong> queues until moved to Contacted or Active Showing. Their saved Next Step still logs to History and displays on their New Lead card.
                   </p>
                 )}
@@ -1055,7 +1055,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                         setFollowUpDate(e.target.value);
                         setFollowUpFeedback(null);
                       }}
-                      className="w-full min-h-[42px] sm:min-h-0 bg-[#FBFAF6] border border-[#E3DED3] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#2C484B] tabular-nums focus:outline-none focus:border-olive-700"
+                      className="w-full min-h-[42px] sm:min-h-0 bg-[#F8FAFC] border border-[#CBD2DC] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#111827] tabular-nums focus:outline-none focus:border-olive-700"
                     />
                   </div>
 
@@ -1078,7 +1078,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                             setFollowUpDate(d.toISOString().split('T')[0]);
                             setFollowUpFeedback(null);
                           }}
-                          className="flex-1 min-h-[42px] sm:min-h-0 px-2.5 py-1.5 bg-tan-100 hover:bg-tan-200 rounded-md text-xs font-medium text-[#2C484B] cursor-pointer transition-colors"
+                          className="flex-1 min-h-[42px] sm:min-h-0 px-2.5 py-1.5 bg-tan-100 hover:bg-tan-200 rounded-md text-xs font-medium text-[#111827] cursor-pointer transition-colors"
                         >
                           {opt.label}
                         </button>
@@ -1099,7 +1099,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       setFollowUpFeedback(null);
                     }}
                     placeholder="e.g. Check in on neighborhoods after weekend tour"
-                    className="w-full min-h-[42px] sm:min-h-0 bg-[#FBFAF6] border border-[#E3DED3] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#2C484B] focus:outline-none focus:border-olive-700"
+                    className="w-full min-h-[42px] sm:min-h-0 bg-[#F8FAFC] border border-[#CBD2DC] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#111827] focus:outline-none focus:border-olive-700"
                   />
                 </div>
 
@@ -1134,9 +1134,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
               </section>
 
               {/* Quick Note Logger */}
-              <section className="p-5 sm:p-6 rounded-[9px] border border-[#E8E3D8] bg-cream space-y-3">
+              <section className="p-5 sm:p-6 rounded-[9px] border border-[#E2E6EC] bg-cream space-y-3">
                 <div>
-                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
                     Log communication or note
                   </h2>
                 </div>
@@ -1148,7 +1148,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       onChange={(e) =>
                         setQuickNoteType(e.target.value as ActivityType)
                       }
-                      className="min-h-[42px] sm:min-h-0 bg-[#FBFAF6] border border-[#E3DED3] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#2C484B] focus:outline-none focus:border-olive-700"
+                      className="min-h-[42px] sm:min-h-0 bg-[#F8FAFC] border border-[#CBD2DC] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#111827] focus:outline-none focus:border-olive-700"
                     >
                       <option value="call">Phone Call</option>
                       <option value="sms">SMS Text</option>
@@ -1162,7 +1162,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                       value={quickNote}
                       onChange={(e) => setQuickNote(e.target.value)}
                       placeholder="What did you talk about?"
-                      className="flex-1 min-h-[42px] sm:min-h-0 bg-[#FBFAF6] border border-[#E3DED3] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#2C484B] focus:outline-none focus:border-olive-700"
+                      className="flex-1 min-h-[42px] sm:min-h-0 bg-[#F8FAFC] border border-[#CBD2DC] rounded-md px-3 py-1.5 text-base sm:text-xs text-[#111827] focus:outline-none focus:border-olive-700"
                     />
 
                     <button
@@ -1178,17 +1178,17 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           )}
 
           {activeTab === 'activity' && (
-            <div className="max-w-3xl border border-[#E8E3D8] rounded-[9px] bg-cream overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#EEE9DF] flex items-center justify-between gap-3">
-                <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            <div className="max-w-3xl border border-[#E2E6EC] rounded-[9px] bg-cream overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#E2E6EC] flex items-center justify-between gap-3">
+                <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
                   Conversation history
                 </h2>
-                <span className="px-2.5 py-1 rounded-full bg-[#F2EEE4] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
+                <span className="px-2.5 py-1 rounded-full bg-[#ECEFF3] text-[#475569] text-[11px] font-semibold tabular-nums">
                   {client.activity.length} notes
                 </span>
               </div>
 
-              <div className="divide-y divide-[#F0ECE3]">
+              <div className="divide-y divide-[#ECEFF3]">
                 {client.activity.length === 0 ? (
                   <div className="p-8 text-center text-xs text-tan-500">
                     No activity logged yet.
@@ -1197,18 +1197,18 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
                   client.activity.map((item) => (
                     <div key={item.id} className="px-5 py-4 text-xs space-y-1">
                       <div className="flex items-center justify-between text-tan-500 text-[11px]">
-                        <span className="font-bold uppercase tracking-[0.08em] text-[#A27B4D]">
+                        <span className="font-bold uppercase tracking-[0.08em] text-[#2563EB]">
                           {item.type}
                         </span>
                         <span className="tabular-nums">
                           {formatTimeAgo(item.timestamp)}
                         </span>
                       </div>
-                      <p className="font-semibold text-[#2C484B] text-[13px]">
+                      <p className="font-semibold text-[#111827] text-[13px]">
                         {item.summary}
                       </p>
                       {item.details && (
-                        <p className="text-[#63736E] text-xs leading-relaxed">
+                        <p className="text-[#475569] text-xs leading-relaxed">
                           {item.details}
                         </p>
                       )}

@@ -346,9 +346,9 @@ export const SentPropertiesManager: React.FC<SentPropertiesManagerProps> = ({
       )}
 
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#E4DFD4]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#E2E6EC]">
         <div>
-          <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B] tabular-nums">
+          <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827] tabular-nums">
             Properties to Show ({sentList.length})
           </h2>
           <p className="text-sm sm:text-xs text-tan-500 mt-0.5">

@@ -169,7 +169,7 @@ const CrmAppContent: React.FC<CrmAppContentProps> = ({
         </div>
 
         {/* CENTER / RIGHT PAGE: Main Workspace or Selected Client Page */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-cream overflow-hidden">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-tan-50 overflow-hidden">
           <div className="no-print shrink-0">
             <WorkspaceTopMenu
               activeTab={
