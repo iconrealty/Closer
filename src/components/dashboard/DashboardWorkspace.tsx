@@ -714,15 +714,9 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
           <div className="max-w-5xl mx-auto space-y-6">
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-tan-200">
               <div>
-                <p className="text-xs font-semibold text-olive-700">
+                <h1 className="text-xl sm:text-2xl font-bold sm:font-semibold tracking-tight text-olive-900">
                   Today&apos;s Follow-Through
-                </p>
-                <h1 className="text-xl sm:text-2xl font-bold sm:font-semibold tracking-tight text-olive-900 mt-0.5">
-                  The Next Right Thing
                 </h1>
-                <p className="text-sm sm:text-xs text-tan-500 mt-1">
-                  Overdue check-ins, new leads, today&apos;s touches, and tours.
-                </p>
               </div>
 
               <div className="text-left sm:text-right shrink-0">
