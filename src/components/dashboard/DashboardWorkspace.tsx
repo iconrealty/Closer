@@ -14,7 +14,6 @@ import {
 } from '../../utils/escrowTimeline';
 import {
   formatCurrency,
-  formatDate,
   formatPriceRange,
   formatTimeAgo,
   getRelativeDaysLabel,
@@ -385,86 +384,6 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-cream overflow-hidden">
-      {/* Top Workspace Switcher — Bold Apple Typography & Numbers (No Tab Boxes or Underlines) */}
-      <div className="bg-cream px-4 sm:px-6 pt-4 pb-2 shrink-0 flex items-center justify-between gap-4">
-        <nav
-          className="flex items-center gap-6 sm:gap-8 select-none overflow-x-auto no-scrollbar"
-          aria-label="Dashboard sections"
-        >
-          <button
-            type="button"
-            onClick={() => onChangeTab('dashboard')}
-            aria-current={activeTab === 'dashboard' ? 'page' : undefined}
-            className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
-              activeTab === 'dashboard'
-                ? 'font-bold text-[#203B40]'
-                : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
-            }`}
-          >
-            <span>Dashboard</span>
-            <span
-              className={`text-[15px] sm:text-[16px] font-bold tabular-nums tracking-[-0.02em] ${
-                activeTab === 'dashboard' ? 'text-olive-700' : 'text-tan-400'
-              }`}
-            >
-              {circleClients.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeTab('follow_through')}
-            aria-current={activeTab === 'follow_through' ? 'page' : undefined}
-            className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
-              activeTab === 'follow_through'
-                ? 'font-bold text-[#203B40]'
-                : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
-            }`}
-          >
-            <span>Today&apos;s Follow-Through</span>
-            {totalFollowThroughCount > 0 && (
-              <span
-                className={`text-[15px] sm:text-[16px] font-bold tabular-nums tracking-[-0.02em] ${
-                  followThroughItems.overdue.length > 0
-                    ? 'text-rust-600'
-                    : activeTab === 'follow_through'
-                    ? 'text-olive-700'
-                    : 'text-tan-400'
-                }`}
-              >
-                {totalFollowThroughCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeTab('little_moments')}
-            aria-current={activeTab === 'little_moments' ? 'page' : undefined}
-            className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
-              activeTab === 'little_moments'
-                ? 'font-bold text-[#203B40]'
-                : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
-            }`}
-          >
-            <span>Recent Activity</span>
-            <span
-              className={`text-[15px] sm:text-[16px] font-bold tabular-nums tracking-[-0.02em] ${
-                activeTab === 'little_moments' ? 'text-olive-700' : 'text-tan-400'
-              }`}
-            >
-              {conversationFeed.length}
-            </span>
-          </button>
-        </nav>
-
-        <div className="hidden lg:flex items-center text-right whitespace-nowrap shrink-0">
-          <span className="font-display text-xs font-semibold text-tan-500 tabular-nums tracking-[-0.01em]">
-            {formatDate(new Date().toISOString())}
-          </span>
-        </div>
-      </div>
-
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 md:pb-6 space-y-5 sm:space-y-6">
         {/* ============================================================ */}

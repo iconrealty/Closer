@@ -11,6 +11,7 @@ import { ClientDetailPage } from './components/clients/ClientDetailPage';
 import { AddClientModal } from './components/modals/AddClientModal';
 import { QuickCommModal } from './components/modals/QuickCommModal';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import { WorkspaceTopMenu } from './components/layout/WorkspaceTopMenu';
 import { CloserLandingPage } from './components/landing/CloserLandingPage';
 import { CloserAuthPage } from './components/auth/CloserAuthPage';
 import { GoogleSessionUser, initAuth, logout } from './lib/firebaseAuth';
@@ -169,6 +170,19 @@ const CrmAppContent: React.FC<CrmAppContentProps> = ({
 
         {/* CENTER / RIGHT PAGE: Main Workspace or Selected Client Page */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-cream overflow-hidden">
+          <div className="no-print shrink-0">
+            <WorkspaceTopMenu
+              activeTab={
+                !selectedClient &&
+                (selectedFolder === 'dashboard' ||
+                  selectedFolder === 'follow_through' ||
+                  selectedFolder === 'little_moments')
+                  ? selectedFolder
+                  : null
+              }
+              onSelectTab={(tab) => handleGuardedSelectFolder(tab)}
+            />
+          </div>
           {selectedClient ? (
             <ClientDetailPage
               client={selectedClient}
