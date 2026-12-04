@@ -29,9 +29,6 @@ import {
   ArrowUpRight,
   Calendar,
   Plus,
-  LayoutGrid,
-  CheckCircle2,
-  MessageCircle,
 } from 'lucide-react';
 
 export type DashboardTabId = 'dashboard' | 'follow_through' | 'little_moments';
@@ -388,211 +385,81 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-cream overflow-hidden">
-      {/* Mobile Compact Segmented Switcher */}
-      <div className="md:hidden border-b border-tan-200 bg-tan-50/90 px-3 py-2 shrink-0">
-        <div className="grid grid-cols-3 gap-1.5 bg-tan-200/60 p-1 rounded-xl" role="tablist" aria-label="Dashboard sections">
+      {/* Top Workspace Switcher — Bold Apple Typography & Numbers (No Tab Boxes or Underlines) */}
+      <div className="bg-cream px-4 sm:px-6 pt-4 pb-2 shrink-0 flex items-center justify-between gap-4">
+        <nav
+          className="flex items-center gap-6 sm:gap-8 select-none overflow-x-auto no-scrollbar"
+          aria-label="Dashboard sections"
+        >
           <button
             type="button"
             onClick={() => onChangeTab('dashboard')}
-            className={`min-h-[40px] rounded-lg text-[13px] font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+            aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+            className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
               activeTab === 'dashboard'
-                ? 'bg-cream text-olive-900 shadow-xs'
-                : 'text-tan-600'
+                ? 'font-bold text-[#203B40]'
+                : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
             }`}
           >
-            <span>Overview</span>
-            <span className="text-xs tabular-nums opacity-75">{circleClients.length}</span>
+            <span>Dashboard</span>
+            <span
+              className={`text-[15px] sm:text-[16px] font-bold tabular-nums tracking-[-0.02em] ${
+                activeTab === 'dashboard' ? 'text-olive-700' : 'text-tan-400'
+              }`}
+            >
+              {circleClients.length}
+            </span>
           </button>
+
           <button
             type="button"
             onClick={() => onChangeTab('follow_through')}
-            className={`min-h-[40px] rounded-lg text-[13px] font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+            aria-current={activeTab === 'follow_through' ? 'page' : undefined}
+            className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
               activeTab === 'follow_through'
-                ? 'bg-cream text-olive-900 shadow-xs'
-                : 'text-tan-600'
+                ? 'font-bold text-[#203B40]'
+                : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
             }`}
           >
-            <span>Today</span>
+            <span>Today&apos;s Follow-Through</span>
             {totalFollowThroughCount > 0 && (
               <span
-                className={`text-xs tabular-nums font-bold ${
-                  followThroughItems.overdue.length > 0 ? 'text-rust-600' : 'text-olive-700'
+                className={`text-[15px] sm:text-[16px] font-bold tabular-nums tracking-[-0.02em] ${
+                  followThroughItems.overdue.length > 0
+                    ? 'text-rust-600'
+                    : activeTab === 'follow_through'
+                    ? 'text-olive-700'
+                    : 'text-tan-400'
                 }`}
               >
                 {totalFollowThroughCount}
               </span>
             )}
           </button>
-          <button
-            type="button"
-            onClick={() => onChangeTab('little_moments')}
-            className={`min-h-[40px] rounded-lg text-[13px] font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-              activeTab === 'little_moments'
-                ? 'bg-cream text-olive-900 shadow-xs'
-                : 'text-tan-600'
-            }`}
-          >
-            <span>Activity</span>
-            <span className="text-xs tabular-nums opacity-75">{conversationFeed.length}</span>
-          </button>
-        </div>
-      </div>
 
-      {/* Desktop Top Workspace Tab Strip — Separated Architectural Tabs */}
-      <div className="hidden md:flex border-b border-tan-200 bg-tan-50/75 px-4 sm:px-6 py-3 shrink-0 items-center justify-between gap-4">
-        <nav
-          className="flex items-stretch gap-3 overflow-x-auto no-scrollbar py-0.5"
-          aria-label="Dashboard sections"
-        >
-          {/* Tab 1: Dashboard */}
-          <button
-            type="button"
-            onClick={() => onChangeTab('dashboard')}
-            aria-current={activeTab === 'dashboard' ? 'page' : undefined}
-            className={`group relative flex items-center gap-3 px-4 py-2.5 rounded-xl border text-left transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-cream border-olive-700/45 shadow-xs ring-1 ring-olive-700/15'
-                : 'bg-tan-100/65 hover:bg-cream border-tan-200 hover:border-tan-300'
-            }`}
-          >
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                activeTab === 'dashboard'
-                  ? 'bg-olive-700 text-cream'
-                  : 'bg-tan-200/80 text-tan-600 group-hover:bg-olive-50 group-hover:text-olive-700'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-xs tracking-tight ${
-                    activeTab === 'dashboard'
-                      ? 'font-bold text-olive-900'
-                      : 'font-semibold text-tan-600 group-hover:text-olive-900'
-                  }`}
-                >
-                  Dashboard
-                </span>
-                <span
-                  className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
-                    activeTab === 'dashboard'
-                      ? 'bg-olive-50 text-olive-800'
-                      : 'bg-tan-200/70 text-tan-600'
-                  }`}
-                >
-                  {circleClients.length}
-                </span>
-              </div>
-              <p className="text-[11px] text-tan-500 mt-0.5 leading-none">
-                Circle &amp; Pipeline
-              </p>
-            </div>
-          </button>
-
-          {/* Tab 2: Today's Follow-Through */}
-          <button
-            type="button"
-            onClick={() => onChangeTab('follow_through')}
-            aria-current={activeTab === 'follow_through' ? 'page' : undefined}
-            className={`group relative flex items-center gap-3 px-4 py-2.5 rounded-xl border text-left transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'follow_through'
-                ? 'bg-cream border-olive-700/45 shadow-xs ring-1 ring-olive-700/15'
-                : 'bg-tan-100/65 hover:bg-cream border-tan-200 hover:border-tan-300'
-            }`}
-          >
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                activeTab === 'follow_through'
-                  ? 'bg-olive-700 text-cream'
-                  : 'bg-tan-200/80 text-tan-600 group-hover:bg-olive-50 group-hover:text-olive-700'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-xs tracking-tight ${
-                    activeTab === 'follow_through'
-                      ? 'font-bold text-olive-900'
-                      : 'font-semibold text-tan-600 group-hover:text-olive-900'
-                  }`}
-                >
-                  Today&apos;s Follow-Through
-                </span>
-                <span
-                  className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
-                    activeTab === 'follow_through'
-                      ? 'bg-olive-50 text-olive-800'
-                      : followThroughItems.overdue.length > 0
-                      ? 'bg-rust-50 text-rust-700'
-                      : 'bg-tan-200/70 text-tan-600'
-                  }`}
-                >
-                  {totalFollowThroughCount}
-                </span>
-              </div>
-              <p className="text-[11px] text-tan-500 mt-0.5 leading-none">
-                The Next Right Thing
-              </p>
-            </div>
-          </button>
-
-          {/* Tab 3: Little Moments */}
           <button
             type="button"
             onClick={() => onChangeTab('little_moments')}
             aria-current={activeTab === 'little_moments' ? 'page' : undefined}
-            className={`group relative flex items-center gap-3 px-4 py-2.5 rounded-xl border text-left transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
               activeTab === 'little_moments'
-                ? 'bg-cream border-olive-700/45 shadow-xs ring-1 ring-olive-700/15'
-                : 'bg-tan-100/65 hover:bg-cream border-tan-200 hover:border-tan-300'
+                ? 'font-bold text-[#203B40]'
+                : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
             }`}
           >
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                activeTab === 'little_moments'
-                  ? 'bg-olive-700 text-cream'
-                  : 'bg-tan-200/80 text-tan-600 group-hover:bg-olive-50 group-hover:text-olive-700'
+            <span>Recent Activity</span>
+            <span
+              className={`text-[15px] sm:text-[16px] font-bold tabular-nums tracking-[-0.02em] ${
+                activeTab === 'little_moments' ? 'text-olive-700' : 'text-tan-400'
               }`}
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-xs tracking-tight ${
-                    activeTab === 'little_moments'
-                      ? 'font-bold text-olive-900'
-                      : 'font-semibold text-tan-600 group-hover:text-olive-900'
-                  }`}
-                >
-                  Recent Activity
-                </span>
-                <span
-                  className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
-                    activeTab === 'little_moments'
-                      ? 'bg-olive-50 text-olive-800'
-                      : 'bg-tan-200/70 text-tan-600'
-                  }`}
-                >
-                  {conversationFeed.length}
-                </span>
-              </div>
-              <p className="text-[11px] text-tan-500 mt-0.5 leading-none">
-                Recent Conversations
-              </p>
-            </div>
+              {conversationFeed.length}
+            </span>
           </button>
         </nav>
 
-        <div className="hidden lg:flex flex-col items-end text-right whitespace-nowrap shrink-0">
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-tan-500">
-            Today
-          </span>
-          <span className="text-xs font-medium text-olive-900 tabular-nums">
+        <div className="hidden lg:flex items-center text-right whitespace-nowrap shrink-0">
+          <span className="font-display text-xs font-semibold text-tan-500 tabular-nums tracking-[-0.01em]">
             {formatDate(new Date().toISOString())}
           </span>
         </div>
@@ -605,125 +472,103 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
         {/* ============================================================ */}
         {activeTab === 'dashboard' && (
           <div className="max-w-6xl mx-auto space-y-6">
-            {/* 5-Card Interactive Summary Grid */}
-            <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3">
-              {/* 1. People in Your Circle */}
+            {/* 5-Metric Typographic Strip — Bold Apple Numbers & Fonts Only (No Card/Tab Boxes) */}
+            <section
+              aria-label="Dashboard metrics"
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-5 py-2 sm:py-3"
+            >
+              {/* 1. People in Circle */}
               <button
                 type="button"
                 onClick={() => setMetricFocus('circle')}
-                className={`p-3.5 sm:p-4 text-left rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[92px] ${
+                className={`group text-left cursor-pointer transition-opacity focus:outline-none ${
                   metricFocus === 'circle'
-                    ? 'bg-olive-50/90 border-olive-700/45 ring-1 ring-olive-700/15 shadow-xs'
-                    : 'bg-cream border-tan-200 hover:border-tan-300 hover:bg-tan-50/60'
+                    ? 'opacity-100'
+                    : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="text-[13px] sm:text-xs font-semibold text-tan-600 leading-snug">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   People in Circle
                 </span>
-                <div>
-                  <div className="text-2xl font-bold sm:font-semibold text-olive-900 tabular-nums tracking-tight">
-                    {circleClients.length}
-                  </div>
-                  <div className="text-xs sm:text-[11px] text-tan-500 mt-0.5 tabular-nums">
-                    {stats.activeClientsCount} active · {clients.filter((c) => c.stage === 'closed' || c.stage === 'long_term_nurture').length} sphere
-                  </div>
-                </div>
+                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums mt-1.5">
+                  {circleClients.length}
+                </span>
               </button>
 
               {/* 2. In Motion */}
               <button
                 type="button"
                 onClick={() => setMetricFocus('in_motion')}
-                className={`p-3.5 sm:p-4 text-left rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[92px] ${
+                className={`group text-left cursor-pointer transition-opacity focus:outline-none ${
                   metricFocus === 'in_motion'
-                    ? 'bg-olive-50/90 border-olive-700/45 ring-1 ring-olive-700/15 shadow-xs'
-                    : 'bg-cream border-tan-200 hover:border-tan-300 hover:bg-tan-50/60'
+                    ? 'opacity-100'
+                    : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="text-[13px] sm:text-xs font-semibold text-tan-600 leading-snug">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   In Motion
                 </span>
-                <div>
-                  <div className="text-2xl font-bold sm:font-semibold text-olive-900 tabular-nums tracking-tight">
-                    {inMotionClients.length}
-                  </div>
-                  <div className="text-xs sm:text-[11px] text-tan-500 mt-0.5 tabular-nums">
-                    {clients.filter((c) => c.stage === 'active_showing').length} showing · {stats.underContractCount} escrow
-                  </div>
-                </div>
+                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums mt-1.5">
+                  {inMotionClients.length}
+                </span>
               </button>
 
-              {/* 3. Needs Your Attention */}
+              {/* 3. Needs Attention */}
               <button
                 type="button"
                 onClick={() => setMetricFocus('attention')}
-                className={`p-3.5 sm:p-4 text-left rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[92px] ${
+                className={`group text-left cursor-pointer transition-opacity focus:outline-none ${
                   metricFocus === 'attention'
-                    ? 'bg-olive-50/90 border-olive-700/45 ring-1 ring-olive-700/15 shadow-xs'
-                    : 'bg-cream border-tan-200 hover:border-tan-300 hover:bg-tan-50/60'
+                    ? 'opacity-100'
+                    : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="text-[13px] sm:text-xs font-semibold text-tan-600 leading-snug">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   Needs Attention
                 </span>
-                <div>
-                  <div
-                    className={`text-2xl font-bold sm:font-semibold tabular-nums tracking-tight ${
-                      stats.overdueCount > 0 ? 'text-rust-600' : 'text-olive-900'
-                    }`}
-                  >
-                    {needsAttentionClients.length}
-                  </div>
-                  <div className="text-xs sm:text-[11px] text-tan-500 mt-0.5 tabular-nums">
-                    {stats.overdueCount} overdue · {stats.dueTodayCount} today
-                  </div>
-                </div>
+                <span
+                  className={`block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] tabular-nums mt-1.5 ${
+                    stats.overdueCount > 0 ? 'text-rust-600' : 'text-[#203B40]'
+                  }`}
+                >
+                  {needsAttentionClients.length}
+                </span>
               </button>
 
               {/* 4. Pipeline Value */}
               <button
                 type="button"
                 onClick={() => setMetricFocus('pipeline')}
-                className={`p-3.5 sm:p-4 text-left rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[92px] ${
+                className={`group text-left cursor-pointer transition-opacity focus:outline-none min-w-0 ${
                   metricFocus === 'pipeline'
-                    ? 'bg-olive-50/90 border-olive-700/45 ring-1 ring-olive-700/15 shadow-xs'
-                    : 'bg-cream border-tan-200 hover:border-tan-300 hover:bg-tan-50/60'
+                    ? 'opacity-100'
+                    : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="text-[13px] sm:text-xs font-semibold text-tan-600 leading-snug">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   Pipeline Value
                 </span>
-                <div className="min-w-0">
-                  <div className="text-xl sm:text-2xl font-bold sm:font-semibold text-olive-900 tabular-nums tracking-tight truncate">
-                    {formatCurrency(stats.totalPipelineValue)}
-                  </div>
-                  <div className="text-xs sm:text-[11px] text-olive-700 font-medium mt-0.5 tabular-nums truncate">
-                    Est. 2%: {formatCurrency(stats.estimatedCommission)}
-                  </div>
-                </div>
+                <span className="block font-display text-[26px] sm:text-[32px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums truncate mt-1.5">
+                  {formatCurrency(stats.totalPipelineValue)}
+                </span>
               </button>
 
               {/* 5. Unread */}
               <button
                 type="button"
                 onClick={() => setMetricFocus('unread')}
-                className={`p-3.5 sm:p-4 text-left rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 col-span-2 md:col-span-1 ${
+                className={`group text-left cursor-pointer transition-opacity focus:outline-none col-span-2 sm:col-span-1 ${
                   metricFocus === 'unread'
-                    ? 'bg-olive-50/90 border-olive-700/45 ring-1 ring-olive-700/15 shadow-xs'
-                    : 'bg-cream border-tan-200 hover:border-tan-300 hover:bg-tan-50/60'
+                    ? 'opacity-100'
+                    : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="text-[13px] sm:text-xs font-semibold text-tan-600">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   Unread
                 </span>
-                <div className="flex items-baseline justify-between md:block">
-                  <div className="text-2xl font-bold sm:font-semibold text-olive-900 tabular-nums tracking-tight">
-                    {unreadClients.length}
-                  </div>
-                  <div className="text-xs sm:text-[11px] text-tan-500 mt-0.5">
-                    {unreadClients.length === 0 ? 'All caught up' : 'Awaiting review'}
-                  </div>
-                </div>
+                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums mt-1.5">
+                  {unreadClients.length}
+                </span>
               </button>
             </section>
 
