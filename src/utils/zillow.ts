@@ -348,8 +348,7 @@ export interface SellerCmaPromptInput {
 /**
  * Generates an expert Real Estate Comparative Market Analysis (CMA) prompt
  * strictly anchored to comps within a 2-mile radius from the last 4 months,
- * returning 3 pricing tiers (Competitive/Quick Sale, Fair Market, Aspirational),
- * formatted cleanly, and including a branded PDF using the app's exact colors and fonts.
+ * returning 3 pricing tiers (Competitive/Quick Sale, Fair Market, Aspirational).
  */
 export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => {
   const locationParts = [
@@ -359,7 +358,11 @@ export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => 
   ].filter(Boolean);
 
   const subjectAddress =
-    locationParts.length > 0 ? locationParts.join(', ') : 'the subject property';
+    locationParts.length > 0 ? locationParts.join(', ') : 'the subject property (or specified market area)';
+
+  const pTypeLower = (property.propertyType || '').toLowerCase();
+  const isMobileHome = pTypeLower.includes('mobile') || pTypeLower.includes('manufactured');
+  const isCondoOrTown = pTypeLower.includes('condo') || pTypeLower.includes('townhouse') || pTypeLower.includes('townhome');
 
   const specs: string[] = [];
   if (property.propertyType) specs.push(`Property Type: ${property.propertyType}`);
@@ -379,48 +382,44 @@ export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => 
   const maxSqftMatch =
     property.sqft && property.sqft > 0 ? Math.round(property.sqft * 1.15).toLocaleString() : 'similar';
   const sqftWindow =
-    property.sqft && property.sqft > 0 ? `${minSqftMatch}–${maxSqftMatch} sq ft (±15%)` : 'similar sq ft';
+    property.sqft && property.sqft > 0 ? `${minSqftMatch}–${maxSqftMatch} sq ft (±15%)` : 'similar living area';
+
+  const communityPriorityRule = isMobileHome
+    ? `3. Same Community Priority: First search the entire subject mobile/manufactured home community or park and match comparable monthly space rent / land-lease costs before expanding to the 2-mile radius.`
+    : isCondoOrTown
+    ? `3. Same Community / Complex Priority: First conduct a comprehensive search of the subject condominium complex, townhome community, or subdivision before expanding to the 2-mile radius.`
+    : `3. Immediate Neighborhood Priority: Search the subject neighborhood or subdivision first, then include all qualifying comparables within the 2-mile radius.`;
 
   return [
     `Prepare a Comparative Market Analysis (CMA) for ${subjectAddress}.`,
     ``,
     `MANDATORY ACCURACY & STRICT STANDARDIZATION RULES (DO NOT VIOLATE):`,
     `1. NO FAKE OR INVENTED INFORMATION: Use ONLY real, verified listings and public records from live web search. NEVER fabricate addresses, prices, dates, DOM, year built, square footage, or URLs. If a data point or link cannot be verified, write "N/A" rather than guessing.`,
-    `2. DO NOT ADD ANYTHING NOT ASKED FOR: Follow the EXACT 4-section structure below in this exact order for EVERY report. Do NOT change the layout, do NOT add extra sections, do NOT add a cover letter, agent bio, "Seller Objective", "Timeline", or "Notes" section on the main page.`,
-    `3. NO INVENTED BRANDING: Do NOT add any company, brokerage, team, or partner name (such as "Icon Realty Partners" or any other agency name), logo, or footer branding anywhere in the response or PDF. Use ONLY the title "Comparative Market Analysis" and the property address in the header.`,
+    `2. STRICT REPORT STRUCTURE: Follow the EXACT 4-section structure below in this exact order for EVERY report. Do NOT change the layout, do NOT add a cover letter, agent bio, "Seller Objective", "Timeline", or "Notes" section on the main page.`,
+    `3. NO INVENTED BRANDING: Do NOT add any company, brokerage, team, or partner name, logo, or footer branding anywhere in the response or PDF. Use ONLY the title "Comparative Market Analysis" and the property address in the header.`,
     ``,
     `SUBJECT PROPERTY SPECS:`,
     `- Address / Location: ${subjectAddress}`,
     specs.length > 0 ? specs.map((s) => `- ${s}`).join('\n') : `- Standard residential property`,
     ``,
     `COMPARABLE SELECTION RULES:`,
-    `- Radius: Strictly within a 2-mile radius of ${subjectAddress}.`,
+    `- Radius: Strictly within a 2-mile radius of ${subjectAddress} (ONLY expand slightly if fewer than 3 true comps exist, and clearly disclose the exact distance).`,
     `- Timeframe: Closed/Sold comps within the last 4 months ONLY (most recent first), plus current Active and Pending competing listings within 2 miles.`,
-    `- Criteria: Same property type (${property.propertyType || 'same property type'}), similar beds/baths, similar living area (${sqftWindow}), lot size, and condition.`,
+    `- Criteria: Same property type (${property.propertyType || 'exact match'}), similar beds/baths, living area (${sqftWindow}), lot size, and condition.`,
     ``,
     `MANDATORY COMPREHENSIVE SEARCH & COMPLETENESS PROTOCOL:`,
-    `1. Exhaustive Search: Identify ALL available qualifying Closed/Sold, Pending, Active Under Contract, Contingent, and Active properties within the specified radius. Do not arbitrarily limit the number of comparable properties or stop after finding a small sample.`,
-    `2. Multiple Sources: Independently search Zillow, Redfin, Realtor.com, Trulia, Homes.com, and publicly accessible MLS listing data. Do not rely on a single website or search query.`,
-    `3. Same Community Priority: For mobile homes, manufactured homes, condominiums, and townhouses, first conduct a comprehensive search of the entire subject community, park, complex, or subdivision before expanding to the specified radius.`,
-    `4. Address Variations: Search all variations of the property address, including street abbreviations, directional prefixes, community name, ZIP code, and unit identifiers such as Unit, Space, Lot, SPC, and #.`,
-    `5. Independent Status Searches: Conduct separate searches for:`,
-    `   - All Active listings, regardless of original listing date.`,
-    `   - All Pending, Contingent, and Active Under Contract listings.`,
-    `   - All Closed/Sold properties within the specified timeframe.`,
-    `6. Search Before Filtering: Initially search without restrictive bedroom, bathroom, or square footage filters to avoid overlooking incorrectly categorized or incompletely indexed listings. Then manually apply the required comparable selection criteria.`,
-    `7. Missing Information: Do not exclude an otherwise qualifying comparable solely because DOM, year built, lot size, or another secondary data point is unavailable. Mark unavailable information as N/A. If a mandatory eligibility criterion cannot be verified, identify the property as unverified and exclude it from valuation calculations.`,
-    `8. Cross-Verification: Verify listing status, current price, sale date, physical specifications, and MLS number using multiple sources whenever possible. Identify duplicate listings and relisted properties. Use the most recent reliable information.`,
-    `9. Final Completeness Audit: Before calculating market statistics or recommended listing prices, repeat the search using the community name, full street address without unit numbers, address variations, and each listing status independently. Confirm that no identified qualifying property has been omitted.`,
-    `10. Valuation Integrity: Include every verified qualifying comparable in Section 2. Calculate valuation metrics using the complete verified dataset. Give greater valuation weight to properties most similar to the subject rather than selectively omitting less favorable comparable properties.`,
-    `11. Search Transparency: If public listing coverage is incomplete, sources conflict, or qualifying properties cannot be verified, disclose these limitations briefly within Section 2. Never claim that the search is exhaustive unless completeness can be established.`,
-    `12. Preserve Report Structure: Perform this research and validation before generating the CMA. Maintain the exact four-section report structure, original comparable table columns, colors, typography, and branding restrictions. Do not create additional report sections.`,
+    `1. Exhaustive Search: Identify ALL available qualifying Closed/Sold, Pending, Active Under Contract, Contingent, and Active properties within the 2-mile radius. Do not arbitrarily limit the number of comparable properties.`,
+    `2. Multiple Sources: Cross-reference Zillow, Redfin, Realtor.com, MLS/public property portals, and county records so no active, pending, or recently closed comps are missed.`,
+    communityPriorityRule,
+    `4. Address Variations: Search street abbreviations, directional prefixes, ZIP code, and unit identifiers when applicable.`,
+    `5. Independent Status Searches: Conduct separate searches for Active listings, Pending/Under-Contract listings, and Closed/Sold properties in the last 4 months.`,
+    `6. Verification & Completeness: If live search results are partial or uncertain, explicitly note any limitations rather than guessing or omitting comps.`,
     ``,
     `EXACT STANDARD REPORT FORMAT (USE THIS IDENTICAL STRUCTURE IN BOTH CHAT & PDF):`,
     `- Header: "Comparative Market Analysis" + Subject Property Address ONLY.`,
-    `- Section 1 — Subject Property Summary: Clean specs table with ONLY the physical property facts above (Address, Property Type, Beds, Baths, Sq Ft, Lot Size, Year Built, Stories, Garage, Condition). NO Seller Objective and NO Notes.`,
+    `- Section 1 — Subject Property Summary: Clean specs table with physical property facts (Address, Property Type, Beds, Baths, Sq Ft, Lot Size, Year Built, Stories, Garage, Condition). NO Seller Objective and NO Notes.`,
     `- Section 2 — Comparable Properties Table (Closed/Sold in last 4 months + Pending + Active within 2 miles) with these EXACT columns:`,
     `  Address | Status | Distance | Date | Price | $/Sq Ft | Beds/Baths | Sq Ft | Year | DOM | Link`,
-    `  (Include the Year Built and a real clickable Zillow/Redfin listing Link for every Closed, Pending, and Active property.)`,
     `- Section 3 — Market & Valuation Breakdown: Verified median & average $/Sq Ft, average DOM, and brief condition/lot/size valuation notes.`,
     `- Section 4 — Three Recommended Listing Prices (3 side-by-side cards with exact price, $/Sq Ft, expected DOM, and 1–2 sentence rationale):`,
     `  1. Competitive / Quick-Sale Price`,
@@ -428,10 +427,9 @@ export const buildSellerCmaPrompt = (property: SellerCmaPromptInput): string => 
     `  3. Aspirational Price`,
     ``,
     `DELIVERABLE — STANDARDIZED PDF REPORT:`,
-    `- Generate and provide a downloadable PDF report matching the EXACT 4-section format above (zero extra pages, zero invented company names, zero Seller Objective/Notes on page 1):`,
-    `  * Colors: Deep Slate-Teal #244B52 (header banner & table headers), Dark Ink #203B40 (primary text), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (backgrounds), Soft Sage #E9EDE4 (Fair Market card & subtle row highlight), Warm Amber-Gold #C48C4E / #A27B4D (section kickers & Competitive card), Linen Borders #E8E3D8, Muted Slate #5E706E (captions).`,
-    `  * Fonts: Manrope (bold/semibold) for headings and price callouts, and DM Sans (regular/medium with aligned numerals) for body text and tables.`,
-    `  * Layout: Clean 2-page editorial layout with generous margins, the exact 4 sections above, clickable listing links in Section 2, and nothing else.`,
+    `- Generate and provide a downloadable PDF report matching the EXACT 4-section format above (zero invented company names, zero Seller Objective/Notes on page 1):`,
+    `  * Colors: Deep Slate-Teal #244B52, Dark Ink #203B40, Warm Paper-Cream #FFFDF8 & Linen #F7F4EC, Soft Sage #E9EDE4, Warm Amber-Gold #C48C4E / #A27B4D, Linen Borders #E8E3D8, Muted Slate #5E706E.`,
+    `  * Fonts: Manrope (bold/semibold) for headings/metrics and DM Sans (regular/medium with aligned numerals) for tables and body text.`,
   ].join('\n');
 };
 
@@ -457,7 +455,7 @@ export interface BuyerPropertyPromptInput {
 /**
  * Generates a clean ChatGPT prompt returning the property information table,
  * a 2-mile comps table (last 3 months, same criteria), and a 2-mile closed
- * properties table (last 3 months, same criteria) + a branded PDF document.
+ * properties table (last 3 months, same criteria), plus a minimalistic PDF.
  */
 export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): string => {
   const target = input.address?.trim() || input.url?.trim() || 'this property';
@@ -474,7 +472,7 @@ export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): strin
 
   return [
     `Search live listings and public records for ${target}.`,
-    `STRICT RULES: Use ONLY real, verified data and links (NEVER fabricate or guess any numbers, dates, years, or URLs—write "N/A" if unverified). Do NOT add any brokerage/company name, extra commentary, or unrequested sections. ONLY return the 3 minimalistic tables below in this exact format and generate a downloadable PDF document containing ONLY these 3 tables.`,
+    `STRICT RULES: Use ONLY real, verified data and links (NEVER fabricate or guess any numbers, dates, years, or URLs—write "N/A" if unverified). Do NOT add any brokerage/company name, extra commentary, or unrequested sections. ONLY return the 3 clean tables below in this exact format and generate a downloadable PDF document containing ONLY these 3 tables.`,
     ``,
     hints.length > 0 ? `KNOWN DETAILS:\n${hints.join('\n')}\n` : '',
     `TABLE 1 — PROPERTY INFORMATION (2-column table: Field | Details):`,
@@ -490,15 +488,15 @@ export const buildBuyerPropertyPrompt = (input: BuyerPropertyPromptInput): strin
     `- Listing Link`,
     ``,
     `TABLE 2 — 2-MILE COMPS (LAST 3 MONTHS, SAME CRITERIA):`,
-    `- Comparable Active / Pending listings within a 2-mile radius matching the same property criteria (type, similar beds/baths & sq ft) from the last 3 months.`,
+    `- Comparable Active / Pending listings within a 2-mile radius matching the same property type and similar beds, baths, and sq ft from the last 3 months.`,
     `- Columns: Address | Approx. Distance | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
     ``,
     `TABLE 3 — 2-MILE CLOSED PROPERTIES (LAST 3 MONTHS, SAME CRITERIA):`,
-    `- Closed / Sold properties within a 2-mile radius matching the same property criteria from the last 3 months.`,
+    `- Closed / Sold properties within a 2-mile radius matching the same property type and criteria from the last 3 months.`,
     `- Columns: Address | Approx. Distance | DOM (Days on Market) | Price | Sq Ft | Year | Link`,
     ``,
     `DELIVERABLE — MINIMALISTIC PDF DOCUMENT:`,
-    `- Generate and provide a downloadable 1–2 page PDF file with ONLY these 3 clean tables (no invented company/brokerage names, no extra sections), styled with our app's exact palette and typography:`,
+    `- Generate and provide a downloadable PDF file with ONLY these 3 clean tables (no invented company/brokerage names, no extra unrequested commentary), styled with our app's exact palette and typography:`,
     `  * Colors: Deep Slate-Teal #244B52 (header bar & table headers), Dark Ink #203B40 (primary text), Warm Paper-Cream #FFFDF8 & Linen #F7F4EC (backgrounds), Soft Sage #E9EDE4 (subtle highlight/alternating rows), Warm Amber-Gold #C48C4E / #A27B4D (section kickers & accent rules), Linen Borders #E8E3D8 (thin table dividers), Muted Slate #5E706E (labels & small previous price).`,
     `  * Fonts: Manrope (semibold/bold) for headings and prices, and DM Sans (regular/medium with aligned numerals) for table cells and labels.`,
     `  * Layout: Minimalistic editorial tables with generous margins, thin #E8E3D8 dividers, clickable listing links, and zero clutter.`,

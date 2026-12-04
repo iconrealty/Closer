@@ -313,7 +313,7 @@ export const GmailClientList: React.FC<GmailClientListProps> = ({
   const folderTitles: Record<GmailFolderId, string> = {
     dashboard: 'Dashboard',
     follow_through: "Today's Follow-Through",
-    little_moments: 'Little Moments',
+    little_moments: 'Recent Activity',
     buyers: 'Buyers',
     sellers: 'Sellers',
     all_inbox: 'All inboxes',

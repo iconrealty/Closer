@@ -303,7 +303,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <MessageCircle className="w-5 h-5 text-olive-700" />
-                    <span>Little Moments</span>
+                    <span>Recent Activity</span>
                   </div>
                 </button>
 

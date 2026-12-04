@@ -430,9 +430,7 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                       <td className="py-2.5 px-3">
                         {client.expectedEscrowTimeline ? (
                           <EscrowTimelineBadge timeline={client.expectedEscrowTimeline} size="xs" />
-                        ) : (
-                          <span className="text-[11px] text-tan-300">—</span>
-                        )}
+                        ) : null}
                       </td>
 
                       {/* Budget / Price */}

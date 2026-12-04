@@ -369,14 +369,14 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
     topBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  const currentPropertyPayload = buildPropertyPayload();
-  const cmaPromptText = buildSellerCmaPrompt(currentPropertyPayload);
-  const cmaChatGptHref = buildSellerCmaChatGptUrl(currentPropertyPayload);
-
   const competitiveVal = parseFormattedDigits(competitiveInput);
   const marketVal = parseFormattedDigits(marketInput);
   const aspirationalVal = parseFormattedDigits(aspirationalInput);
   const sqftVal = parseFormattedDigits(sqftInput);
+
+  const currentPropertyPayload = buildPropertyPayload();
+  const cmaPromptText = buildSellerCmaPrompt(currentPropertyPayload);
+  const cmaChatGptHref = buildSellerCmaChatGptUrl(currentPropertyPayload);
 
   const simPriceVal = parseFormattedDigits(simPriceInput);
   const mortgagePayoffVal = parseFormattedDigits(mortgagePayoffInput);

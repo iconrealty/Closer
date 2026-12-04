@@ -432,7 +432,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                 : 'text-tan-600'
             }`}
           >
-            <span>Moments</span>
+            <span>Activity</span>
             <span className="text-xs tabular-nums opacity-75">{conversationFeed.length}</span>
           </button>
         </div>
@@ -569,7 +569,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                       : 'font-semibold text-tan-600 group-hover:text-olive-900'
                   }`}
                 >
-                  Little Moments
+                  Recent Activity
                 </span>
                 <span
                   className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
@@ -582,7 +582,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-tan-500 mt-0.5 leading-none">
-                Kept Close
+                Recent Conversations
               </p>
             </div>
           </button>
@@ -977,7 +977,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                   All caught up for today
                 </p>
                 <p className="text-sm sm:text-xs text-tan-500 max-w-md mx-auto">
-                  Every scheduled follow-through is complete. Visit your circle or log a little moment to stay top of mind.
+                  Every scheduled follow-through is complete. Visit your circle or log recent activity to stay top of mind.
                 </p>
                 <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
                   <button
@@ -992,7 +992,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     onClick={() => onChangeTab('little_moments')}
                     className="min-h-[44px] sm:min-h-0 px-4 py-2 sm:py-1.5 text-sm sm:text-xs font-medium bg-olive-700 hover:bg-olive-800 text-cream rounded-lg cursor-pointer"
                   >
-                    View Little Moments
+                    View Recent Activity
                   </button>
                 </div>
               </div>
@@ -1345,7 +1345,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4 border-b border-tan-200">
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold sm:font-semibold tracking-tight text-olive-900">
-                  Little Moments, Kept Close
+                  Recent Activity
                 </h1>
                 <p className="text-sm sm:text-xs font-medium text-tan-600 mt-1">
                   Recent Conversations
@@ -1353,7 +1353,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
               </div>
 
               <span className="text-xs text-tan-500 tabular-nums">
-                {conversationFeed.length} logged moments
+                {conversationFeed.length} logged activities
               </span>
             </header>
 
@@ -1419,7 +1419,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                   disabled={clients.length === 0 || !momentText.trim()}
                   className="sm:col-span-2 min-h-[44px] sm:min-h-0 px-3.5 py-2.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save Moment
+                  Save Activity
                 </button>
               </div>
             </form>

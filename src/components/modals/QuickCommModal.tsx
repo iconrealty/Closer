@@ -170,19 +170,29 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
     }
   };
 
-  const markActivePropertySentIfNeeded = () => {
+  const markActivePropertySentIfNeeded = (logIfAlreadySent: boolean) => {
     const shouldMark = Boolean(property) || smsOption !== 'custom';
     if (!shouldMark || !activeProperty) return;
-    if (activeProperty.status === 'sent' || markedSentIdsRef.current.has(activeProperty.id)) {
+    if (markedSentIdsRef.current.has(activeProperty.id)) {
       return;
     }
     markedSentIdsRef.current.add(activeProperty.id);
-    void updateSentPropertyStatus(client.id, activeProperty.id, 'sent');
+    if (activeProperty.status !== 'sent') {
+      void updateSentPropertyStatus(client.id, activeProperty.id, 'sent');
+    } else if (logIfAlreadySent) {
+      void logActivity(
+        client.id,
+        mode,
+        `Shared property via ${mode === 'sms' ? 'Text' : 'Email'}: ${activeProperty.address}`,
+        undefined,
+        'Caught up'
+      );
+    }
   };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(message);
-    markActivePropertySentIfNeeded();
+    markActivePropertySentIfNeeded(true);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
@@ -203,7 +213,7 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
       void completeFollowUp(client.id, `Sent ${mode.toUpperCase()}: ${message.slice(0, 45)}...`, 5);
     }
 
-    markActivePropertySentIfNeeded();
+    markActivePropertySentIfNeeded(false);
 
     if (mode === 'sms') {
       const cleanPhone = targetPhone.replace(/[^0-9+]/g, '');
@@ -227,7 +237,7 @@ export const QuickCommModal: React.FC<QuickCommModalProps> = ({
       undefined,
       'Completed'
     );
-    markActivePropertySentIfNeeded();
+    markActivePropertySentIfNeeded(false);
     window.location.href = `tel:${targetPhone.replace(/[^0-9+]/g, '')}`;
     onClose();
   };

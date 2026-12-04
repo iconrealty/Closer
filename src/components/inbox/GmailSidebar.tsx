@@ -159,7 +159,7 @@ export const GmailSidebar: React.FC<GmailSidebarProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <MessageCircle className={iconClass(selectedFolder === 'little_moments')} />
-            <span>Little Moments</span>
+            <span>Recent Activity</span>
           </div>
         </button>
 

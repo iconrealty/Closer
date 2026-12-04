@@ -987,6 +987,25 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     });
   };
 
+  const getTodayYmd = () => new Date().toISOString().split('T')[0];
+
+  const getFutureYmd = (daysAhead = 7) => {
+    const target = new Date();
+    target.setDate(target.getDate() + daysAhead);
+    return target.toISOString().split('T')[0];
+  };
+
+  const resolveCaughtUpFollowUpDate = (
+    currentNextFollowUpDate?: string,
+    daysAhead = 7
+  ) => {
+    const todayStr = getTodayYmd();
+    if (!currentNextFollowUpDate || currentNextFollowUpDate < todayStr) {
+      return getFutureYmd(daysAhead);
+    }
+    return currentNextFollowUpDate;
+  };
+
   const logActivity = (
     id: string,
     type: ActivityType,
@@ -1008,6 +1027,7 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       ...c,
       isUnread: false,
       lastContactedAt: nowIso,
+      nextFollowUpDate: resolveCaughtUpFollowUpDate(c.nextFollowUpDate, 7),
       activity: [newEntry, ...c.activity],
     }));
   };
@@ -1017,7 +1037,12 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     newDate: string,
     note?: string
   ): Promise<{ ok: boolean; error?: string }> => {
-    const safeDate = (newDate || '').trim() || new Date().toISOString().split('T')[0];
+    const todayStr = getTodayYmd();
+    const requestedDate = (newDate || '').trim();
+    const safeDate =
+      !requestedDate || requestedDate < todayStr
+        ? getFutureYmd(7)
+        : requestedDate;
     const trimmedNote = note !== undefined ? note.trim() : undefined;
     const nowIso = new Date().toISOString();
 
@@ -1037,6 +1062,8 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
 
       return {
         ...c,
+        isUnread: false,
+        lastContactedAt: nowIso,
         nextFollowUpDate: safeDate,
         nextFollowUpNote: resolvedNote,
         activity: [newActivity, ...c.activity],
@@ -1173,20 +1200,36 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
       status: property.status || 'to_show',
     };
 
+    const shouldCatchUpProperty =
+      newProperty.status === 'sent' ||
+      newProperty.status === 'showing_scheduled' ||
+      newProperty.status === 'shown' ||
+      newProperty.status === 'offer_submitted';
+
     applyAndSyncClientUpdate(clientId, (c) => {
       const currentSent = c.sentProperties || [];
       const activityLog: ActivityLog = {
         id: `act-${Date.now()}`,
         timestamp: nowIso,
         type: 'showing',
-        summary: `Added property to show: ${newProperty.address}`,
+        summary:
+          newProperty.status === 'sent'
+            ? `Sent property: ${newProperty.address}`
+            : `Added property to show: ${newProperty.address}`,
         details: `Specs: ${newProperty.beds || '?'}bd/${newProperty.baths || '?'}ba · ${newProperty.price ? `$${newProperty.price.toLocaleString()}` : 'Price TBD'} · Agent: ${newProperty.listingAgentName || 'N/A'}`,
-        outcome: 'Property card created for client tour',
+        outcome:
+          newProperty.status === 'sent'
+            ? 'Property sent to client'
+            : 'Property card created for client tour',
       };
 
       return {
         ...c,
+        isUnread: false,
         lastContactedAt: sentAtIso,
+        nextFollowUpDate: shouldCatchUpProperty
+          ? resolveCaughtUpFollowUpDate(c.nextFollowUpDate, 7)
+          : c.nextFollowUpDate,
         sentProperties: [newProperty, ...currentSent],
         activity: [activityLog, ...c.activity],
       };
@@ -1196,14 +1239,34 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
   };
 
   const updateSentProperty = (clientId: string, updatedProperty: SentProperty) => {
+    const nowIso = new Date().toISOString();
     applyAndSyncClientUpdate(clientId, (c) => {
       const currentSent = c.sentProperties || [];
-      const exists = currentSent.some((p) => p.id === updatedProperty.id);
+      const existing = currentSent.find((p) => p.id === updatedProperty.id);
+      const transitionedToSent =
+        updatedProperty.status === 'sent' && existing?.status !== 'sent';
+      const isSendingUpdate = updatedProperty.status === 'sent';
+      const actItem: ActivityLog | null = transitionedToSent
+        ? {
+            id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            timestamp: nowIso,
+            type: 'note',
+            summary: 'Property status updated: sent',
+            details: `Address: ${updatedProperty.address}`,
+          }
+        : null;
+
       return {
         ...c,
-        sentProperties: exists
+        isUnread: isSendingUpdate ? false : c.isUnread,
+        lastContactedAt: isSendingUpdate ? nowIso : c.lastContactedAt,
+        nextFollowUpDate: isSendingUpdate
+          ? resolveCaughtUpFollowUpDate(c.nextFollowUpDate, 7)
+          : c.nextFollowUpDate,
+        sentProperties: existing
           ? currentSent.map((p) => (p.id === updatedProperty.id ? updatedProperty : p))
           : [updatedProperty, ...currentSent],
+        activity: actItem ? [actItem, ...c.activity] : c.activity,
       };
     });
   };
@@ -1214,10 +1277,21 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     status: SentPropertyStatus
   ): Promise<{ ok: boolean; error?: string }> => {
     const nowIso = new Date().toISOString();
+    const shouldCatchUp =
+      status === 'sent' ||
+      status === 'showing_scheduled' ||
+      status === 'shown' ||
+      status === 'offer_submitted';
+
     return applyAndSyncClientUpdate(clientId, (c) => {
       if (!c.sentProperties) return c;
       const target = c.sentProperties.find((p) => p.id === propertyId);
-      if (!target || target.status === status) return c;
+      if (!target) return c;
+
+      const needsOverdueCatchUp =
+        shouldCatchUp && (c.nextFollowUpDate < getTodayYmd() || c.isUnread);
+      if (target.status === status && !needsOverdueCatchUp) return c;
+
       const updatedProps = c.sentProperties.map((p) =>
         p.id === propertyId ? { ...p, status } : p
       );
@@ -1225,11 +1299,19 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         timestamp: nowIso,
         type: 'note',
-        summary: `Property status updated: ${status.replace('_', ' ')}`,
+        summary:
+          target.status === status
+            ? `Sent property: ${target.address}`
+            : `Property status updated: ${status.replace('_', ' ')}`,
         details: `Address: ${target.address}`,
       };
       return {
         ...c,
+        isUnread: shouldCatchUp ? false : c.isUnread,
+        lastContactedAt: shouldCatchUp ? nowIso : c.lastContactedAt,
+        nextFollowUpDate: shouldCatchUp
+          ? resolveCaughtUpFollowUpDate(c.nextFollowUpDate, 7)
+          : c.nextFollowUpDate,
         sentProperties: updatedProps,
         activity: [actItem, ...c.activity],
       };
@@ -1252,6 +1334,8 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
     note?: string
   ): Promise<{ ok: boolean; error?: string }> => {
     const nowIso = new Date().toISOString();
+    const touchedYmd = (dateIsoOrYmd || '').split('T')[0];
+    const isTouchedTodayOrLater = Boolean(touchedYmd && touchedYmd >= getTodayYmd());
     let isoValue = dateIsoOrYmd;
     if (dateIsoOrYmd && !dateIsoOrYmd.includes('T')) {
       isoValue = new Date(`${dateIsoOrYmd}T12:00:00`).toISOString();
@@ -1263,11 +1347,15 @@ export const CrmProvider: React.FC<{ userId: string; children: React.ReactNode }
         timestamp: nowIso,
         type: 'note',
         summary: 'Last communication date updated',
-        details: note || `Set communication date to ${dateIsoOrYmd.split('T')[0]}`,
+        details: note || `Set communication date to ${touchedYmd}`,
       };
       return {
         ...c,
+        isUnread: isTouchedTodayOrLater ? false : c.isUnread,
         lastContactedAt: isoValue,
+        nextFollowUpDate: isTouchedTodayOrLater
+          ? resolveCaughtUpFollowUpDate(c.nextFollowUpDate, 7)
+          : c.nextFollowUpDate,
         activity: [actItem, ...c.activity],
       };
     });

@@ -28,7 +28,7 @@ export const EscrowTimelineBadge: React.FC<EscrowTimelineBadgeProps> = ({
   return (
     <span
       title={`Expected Escrow Timeline: ${meta.label}`}
-      className={`inline-flex items-center font-semibold border whitespace-nowrap shrink-0 leading-none ${sizeClasses} ${meta.badgeClasses} ${className}`}
+      className={`inline-flex items-center font-semibold whitespace-nowrap shrink-0 leading-none ${sizeClasses} ${meta.badgeClasses} ${className}`}
     >
       <span
         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -63,10 +63,10 @@ export const EscrowTimelineMarker: React.FC<EscrowTimelineMarkerProps> = ({
     <span
       title={`Expected Escrow Timeline: ${meta.label}`}
       aria-label={`Expected Escrow Timeline: ${meta.label}`}
-      className={`inline-flex items-center font-semibold border whitespace-nowrap shrink-0 leading-tight ${sizeClasses} ${meta.markerClasses} ${className}`}
+      className={`inline-flex items-center font-semibold whitespace-nowrap shrink-0 leading-tight ${sizeClasses} ${meta.markerClasses} ${className}`}
     >
       <span
-        className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
+        className="w-2.5 h-2.5 rounded-full shrink-0"
         style={{ backgroundColor: meta.dotColor }}
         aria-hidden="true"
       />
@@ -147,13 +147,7 @@ export const EscrowTimelineDropdown: React.FC<EscrowTimelineDropdownProps> = ({
               </span>
             </>
           ) : (
-            <>
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0 border border-dashed border-[#9CA3AF]"
-                aria-hidden="true"
-              />
-              <span className="font-medium text-[#6B7280] truncate">{placeholder}</span>
-            </>
+            <span className="font-medium text-[#6B7280] truncate">{placeholder}</span>
           )}
         </span>
         <ChevronDown
