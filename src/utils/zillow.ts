@@ -310,10 +310,17 @@ export const buildChatGptSearchUrl = (criteria: PropertySearchCriteria): string 
     details.push(criteria.stories);
   }
 
-  const prompt =
+  const criteriaText =
     details.length > 0
-      ? `${parts.join(' ')} matching: ${details.join(', ')}. Please use the show map option to display these properties on a map and include current Zillow or Redfin listing links.`
-      : `${parts.join(' ')}. Please use the show map option to display these properties on a map and include current Zillow or Redfin listing links.`;
+      ? `${parts.join(' ')} matching: ${details.join(', ')}.`
+      : `${parts.join(' ')}.`;
+
+  const prompt = [
+    `Search Zillow and Redfin for ${criteriaText.replace(/^Find /, '')}`,
+    `Display results in a Zillow-style real estate format (interactive Zillow property map and listing cards if available; otherwise a clean list with direct clickable Zillow and Redfin links).`,
+    `Show ONLY real, verified currently active listings with exact street address, listing price, beds, baths, sq ft, days on market, and a verified Zillow or Redfin listing URL.`,
+    `Do NOT generate a custom map, chart map, or generic places map, and NEVER include unverified, placeholder, or fabricated property information.`,
+  ].join(' ');
 
   return `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
 };

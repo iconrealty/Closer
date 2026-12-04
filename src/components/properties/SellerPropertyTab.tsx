@@ -3,19 +3,6 @@ import { useCrm } from '../../context/CrmContext';
 import { Client, SellerPropertyInfo } from '../../types/crm';
 import { buildSellerCmaChatGptUrl, buildSellerCmaPrompt } from '../../utils/zillow';
 import { formatCurrency } from '../../utils/formatters';
-import {
-  Search,
-  ExternalLink,
-  Check,
-  Save,
-  CheckCircle2,
-  AlertTriangle,
-  Lock,
-  Copy,
-  ChevronDown,
-  ChevronUp,
-  Calculator,
-} from 'lucide-react';
 import { PropertyPdfUploader } from './PropertyPdfUploader';
 
 interface SellerPropertyTabProps {
@@ -504,14 +491,12 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {hasUnsavedChanges ? (
-            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>UNSAVED</span>
+            <div className="text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
+              UNSAVED
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
-              <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0" />
-              <span>SAVED</span>
+            <div className="text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
+              SAVED
             </div>
           )}
 
@@ -520,7 +505,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               type="button"
               onClick={handleSaveProperty}
               disabled={isSaving}
-              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                 hasUnsavedChanges
                   ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
                   : justSaved
@@ -528,11 +513,6 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                   : 'bg-tan-100 hover:bg-tan-200 text-olive-900 border border-tan-300'
               }`}
             >
-              {justSaved ? (
-                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              ) : (
-                <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              )}
               <span>
                 {isSaving ? 'Saving...' : justSaved ? 'Saved!' : 'Save Property Info'}
               </span>
@@ -544,9 +524,8 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 onClick={handleBlockedSearch}
                 aria-disabled="true"
                 title="Save property information first to open CMA Report"
-                className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
+                className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-tan-100 text-tan-500 font-medium rounded-xl sm:rounded-lg text-sm sm:text-xs border border-tan-300 cursor-not-allowed"
               >
-                <Lock className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
                 <span>CMA Report</span>
               </button>
             ) : (
@@ -554,11 +533,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                 href={cmaChatGptHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer group"
+                className="min-h-[44px] sm:min-h-0 flex items-center justify-center px-4 py-2.5 sm:px-3.5 sm:py-2 bg-olive-700 hover:bg-olive-800 text-cream font-semibold rounded-xl sm:rounded-lg text-sm sm:text-xs shadow-xs transition-colors cursor-pointer"
               >
-                <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span>CMA Report</span>
-                <ExternalLink className="w-3.5 h-3.5 sm:w-3 sm:h-3 opacity-85 group-hover:opacity-100" />
               </a>
             )}
 
@@ -609,14 +586,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       {/* SECTION 1: SUBJECT PROPERTY ADDRESS */}
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#EEE9DF]">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-              Subject property
-            </div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-              1. Property Address &amp; Location
-            </h3>
-          </div>
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            Property Address &amp; Location
+          </h3>
           {hasUnsavedChanges && (
             <span className="text-xs font-medium text-rust-600">Unsaved changes</span>
           )}
@@ -692,11 +664,8 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       {/* SECTION 2: PROPERTY TYPE & SPECS */}
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="pb-3 border-b border-[#EEE9DF]">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-            Property specifications
-          </div>
           <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-            2. Type, Size &amp; Layout
+            Type, Size &amp; Layout
           </h3>
         </div>
 
@@ -716,14 +685,13 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                     markDirty();
                     setPropertyType(typeOption);
                   }}
-                  className={`min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl sm:rounded-lg border text-sm sm:text-xs font-medium transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                  className={`min-h-[44px] sm:min-h-0 px-3 py-2 rounded-xl sm:rounded-lg border text-sm sm:text-xs font-medium transition-colors cursor-pointer flex items-center justify-center text-center ${
                     isSelected
                       ? 'bg-olive-700 text-cream border-olive-800'
                       : 'bg-cream hover:bg-tan-50 text-olive-900 border-tan-300'
                   }`}
                 >
                   <span>{typeOption}</span>
-                  {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                 </button>
               );
             })}
@@ -876,11 +844,8 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       {/* SECTION 3: CONDITION, UPGRADES & MOTIVATION */}
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
         <div className="pb-3 border-b border-[#EEE9DF]">
-          <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-            Property condition &amp; story
-          </div>
           <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-            3. Condition, Upgrades &amp; Selling Timeline
+            Condition, Upgrades &amp; Selling Timeline
           </h3>
         </div>
 
@@ -899,14 +864,13 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                     markDirty();
                     setCondition(opt);
                   }}
-                  className={`min-h-[42px] sm:min-h-0 px-3 py-2 rounded-lg border text-sm sm:text-xs font-medium transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                  className={`min-h-[42px] sm:min-h-0 px-3 py-2 rounded-lg border text-sm sm:text-xs font-medium transition-colors cursor-pointer flex items-center justify-center text-center ${
                     isSelected
                       ? 'bg-olive-700 text-cream border-olive-800'
                       : 'bg-cream hover:bg-tan-50 text-olive-900 border-tan-300'
                   }`}
                 >
                   <span>{opt}</span>
-                  {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                 </button>
               );
             })}
@@ -969,14 +933,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       {/* SECTION 4: 3-TIER CMA PRICING STRATEGY + SELLER NET PROCEEDS SIMULATOR */}
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-[#EEE9DF]">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D] mb-1">
-              CMA pricing tiers
-            </div>
-            <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
-              4. Recorded CMA Price Recommendations
-            </h3>
-          </div>
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+            Recorded CMA Price Recommendations
+          </h3>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -990,7 +949,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                1. Competitive Price
+                Competitive Price
               </div>
               {competitiveVal > 0 && (
                 <button
@@ -1042,7 +1001,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-olive-800">
-                2. Fair Market Price
+                Fair Market Price
               </div>
               {marketVal > 0 && (
                 <button
@@ -1095,7 +1054,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-olive-900">
-                3. Aspirational Price
+                Aspirational Price
               </div>
               {aspirationalVal > 0 && (
                 <button
@@ -1141,12 +1100,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         {/* Seller Net Proceeds Simulator */}
         <div className="pt-4 border-t border-[#EEE9DF] space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-olive-700" />
-              <h4 className="font-display text-base font-semibold text-[#2C484B]">
-                Seller Net Proceeds Simulator
-              </h4>
-            </div>
+            <h4 className="font-display text-base font-semibold text-[#2C484B]">
+              Seller Net Proceeds Simulator
+            </h4>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
@@ -1290,19 +1246,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               <button
                 type="button"
                 onClick={handleCopyNetProceedsText}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cream/15 hover:bg-cream/25 text-cream border border-cream/25 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center px-3 py-1.5 rounded-lg bg-cream/15 hover:bg-cream/25 text-cream border border-cream/25 text-xs font-semibold transition-colors cursor-pointer shrink-0"
               >
-                {copiedNetProceeds ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-amber-200" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy</span>
-                  </>
-                )}
+                <span>{copiedNetProceeds ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
           </div>
@@ -1326,14 +1272,12 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         )}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {hasUnsavedChanges ? (
-            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>UNSAVED</span>
+            <div className="text-sm sm:text-xs font-semibold text-red-600 tracking-wide">
+              UNSAVED
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
-              <CheckCircle2 className="w-4 h-4 text-olive-700 shrink-0" />
-              <span>SAVED</span>
+            <div className="text-sm sm:text-xs font-semibold text-olive-700 tracking-wide">
+              SAVED
             </div>
           )}
 
@@ -1351,7 +1295,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               type="button"
               onClick={handleSaveProperty}
               disabled={isSaving}
-              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`min-h-[44px] sm:min-h-0 flex items-center justify-center px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                 hasUnsavedChanges
                   ? 'bg-olive-900 hover:bg-olive-800 text-cream ring-2 ring-amber-500/40 shadow-xs'
                   : justSaved
@@ -1359,11 +1303,6 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
                   : 'bg-olive-700 hover:bg-olive-800 text-cream'
               }`}
             >
-              {justSaved ? (
-                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              ) : (
-                <Save className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              )}
               <span>
                 {isSaving ? 'Saving...' : justSaved ? 'Saved!' : 'Save Property Info'}
               </span>
@@ -1372,7 +1311,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         </div>
       </div>
 
-      {/* SECTION 5: CHATGPT CMA PROMPT PREVIEW */}
+      {/* CHATGPT CMA PROMPT PREVIEW */}
       <div className="bg-cream border border-[#E8E3D8] rounded-[9px] overflow-hidden">
         <button
           type="button"
@@ -1387,11 +1326,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
               Click to inspect the exact prompt sent when you click CMA Report.
             </span>
           </div>
-          {showPromptPreview ? (
-            <ChevronUp className="w-4 h-4 text-tan-500 shrink-0" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-tan-500 shrink-0" />
-          )}
+          <span className="text-xs font-medium text-tan-500 shrink-0">
+            {showPromptPreview ? 'Hide' : 'Show'}
+          </span>
         </button>
 
         {showPromptPreview && (

@@ -1180,14 +1180,9 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({
           {activeTab === 'activity' && (
             <div className="max-w-3xl border border-[#E8E3D8] rounded-[9px] bg-cream overflow-hidden">
               <div className="px-5 py-4 border-b border-[#EEE9DF] flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A27B4D]">
-                    Keep the thread
-                  </div>
-                  <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B] mt-1">
-                    Conversation history
-                  </h2>
-                </div>
+                <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
+                  Conversation history
+                </h2>
                 <span className="px-2.5 py-1 rounded-full bg-[#F2EEE4] text-[#5F6D65] text-[11px] font-semibold tabular-nums">
                   {client.activity.length} notes
                 </span>
