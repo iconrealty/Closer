@@ -383,7 +383,7 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-tan-50 overflow-hidden">
+    <div className="flex-1 flex flex-col min-h-0 bg-cream overflow-hidden">
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 md:pb-6 space-y-5 sm:space-y-6">
         {/* ============================================================ */}
@@ -406,10 +406,10 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#111827]">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   People in Circle
                 </span>
-                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#111827] tabular-nums mt-1.5">
+                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums mt-1.5">
                   {circleClients.length}
                 </span>
               </button>
@@ -424,10 +424,10 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#111827]">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   In Motion
                 </span>
-                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#111827] tabular-nums mt-1.5">
+                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums mt-1.5">
                   {inMotionClients.length}
                 </span>
               </button>
@@ -442,12 +442,12 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#111827]">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   Needs Attention
                 </span>
                 <span
                   className={`block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] tabular-nums mt-1.5 ${
-                    stats.overdueCount > 0 ? 'text-rust-600' : 'text-[#111827]'
+                    stats.overdueCount > 0 ? 'text-rust-600' : 'text-[#203B40]'
                   }`}
                 >
                   {needsAttentionClients.length}
@@ -464,10 +464,10 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#111827]">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   Pipeline Value
                 </span>
-                <span className="block font-display text-[26px] sm:text-[32px] leading-none font-bold tracking-[-0.04em] text-[#111827] tabular-nums truncate mt-1.5">
+                <span className="block font-display text-[26px] sm:text-[32px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums truncate mt-1.5">
                   {formatCurrency(stats.totalPipelineValue)}
                 </span>
               </button>
@@ -482,10 +482,10 @@ export const DashboardWorkspace: React.FC<DashboardWorkspaceProps> = ({
                     : 'opacity-45 hover:opacity-85'
                 }`}
               >
-                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#111827]">
+                <span className="block font-display text-[13px] font-semibold tracking-[-0.015em] text-[#203B40]">
                   Unread
                 </span>
-                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#111827] tabular-nums mt-1.5">
+                <span className="block font-display text-[30px] sm:text-[34px] leading-none font-bold tracking-[-0.04em] text-[#203B40] tabular-nums mt-1.5">
                   {unreadClients.length}
                 </span>
               </button>

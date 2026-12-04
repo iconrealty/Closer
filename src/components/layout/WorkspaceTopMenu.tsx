@@ -70,7 +70,7 @@ export const WorkspaceTopMenu: React.FC<WorkspaceTopMenuProps> = ({
   }, [clients, searchQuery, todayStr]);
 
   return (
-    <div className="bg-cream px-4 sm:px-6 pt-3 pb-2 shrink-0 flex items-center justify-between gap-4 border-b border-[#E2E6EC]">
+    <div className="bg-cream px-4 sm:px-6 pt-3 pb-2 shrink-0 flex items-center justify-between gap-4 border-b border-[#EFEBE2]/70">
       <nav
         className="flex items-center gap-6 sm:gap-8 select-none overflow-x-auto no-scrollbar"
         aria-label="Workspace sections"
@@ -81,8 +81,8 @@ export const WorkspaceTopMenu: React.FC<WorkspaceTopMenuProps> = ({
           aria-current={activeTab === 'dashboard' ? 'page' : undefined}
           className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
             activeTab === 'dashboard'
-              ? 'font-bold text-[#111827]'
-              : 'font-semibold text-tan-500 hover:text-[#111827]'
+              ? 'font-bold text-[#203B40]'
+              : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
           }`}
         >
           <span>Dashboard</span>
@@ -101,8 +101,8 @@ export const WorkspaceTopMenu: React.FC<WorkspaceTopMenuProps> = ({
           aria-current={activeTab === 'follow_through' ? 'page' : undefined}
           className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
             activeTab === 'follow_through'
-              ? 'font-bold text-[#111827]'
-              : 'font-semibold text-tan-500 hover:text-[#111827]'
+              ? 'font-bold text-[#203B40]'
+              : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
           }`}
         >
           <span>Today&apos;s Follow-Through</span>
@@ -127,8 +127,8 @@ export const WorkspaceTopMenu: React.FC<WorkspaceTopMenuProps> = ({
           aria-current={activeTab === 'little_moments' ? 'page' : undefined}
           className={`font-display min-h-[40px] sm:min-h-0 py-1.5 transition-colors whitespace-nowrap shrink-0 text-[16px] sm:text-[17px] tracking-[-0.025em] cursor-pointer flex items-baseline gap-2 ${
             activeTab === 'little_moments'
-              ? 'font-bold text-[#111827]'
-              : 'font-semibold text-tan-500 hover:text-[#111827]'
+              ? 'font-bold text-[#203B40]'
+              : 'font-semibold text-tan-500/80 hover:text-[#203B40]'
           }`}
         >
           <span>Recent Activity</span>

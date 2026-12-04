@@ -222,11 +222,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             {/* Drag Handle & Header */}
             <div className="px-5 pt-3 pb-3 border-b border-tan-200 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
-                <span className="grid place-items-center w-7 h-7 rounded-[9px_9px_9px_3px] bg-[#1E242B] text-white">
+                <span className="grid place-items-center w-7 h-7 rounded-[9px_9px_9px_3px] bg-olive-700 text-cream">
                   <Home className="w-3.5 h-3.5" />
                 </span>
                 <h2 className="font-display text-lg font-extrabold tracking-tight text-olive-900">
-                  closer<span className="text-[#2563EB]">.</span>
+                  closer<span className="text-amber-500">.</span>
                 </h2>
               </div>
 

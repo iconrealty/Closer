@@ -486,7 +486,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         className={`p-3.5 sm:p-4 rounded-[9px] border transition-colors space-y-3 ${
           hasUnsavedChanges
             ? 'bg-amber-50/75 border-amber-500/45'
-            : 'bg-cream border-[#E2E6EC]'
+            : 'bg-cream border-[#E8E3D8]'
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -584,9 +584,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       <PropertyPdfUploader client={client} />
 
       {/* SECTION 1: SUBJECT PROPERTY ADDRESS */}
-      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#E2E6EC]">
-          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#EEE9DF]">
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
             Property Address &amp; Location
           </h3>
           {hasUnsavedChanges && (
@@ -662,9 +662,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* SECTION 2: PROPERTY TYPE & SPECS */}
-      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="pb-3 border-b border-[#E2E6EC]">
-          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="pb-3 border-b border-[#EEE9DF]">
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
             Type, Size &amp; Layout
           </h3>
         </div>
@@ -842,9 +842,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* SECTION 3: CONDITION, UPGRADES & MOTIVATION */}
-      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-4">
-        <div className="pb-3 border-b border-[#E2E6EC]">
-          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-4">
+        <div className="pb-3 border-b border-[#EEE9DF]">
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
             Condition, Upgrades &amp; Selling Timeline
           </h3>
         </div>
@@ -931,9 +931,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* SECTION 4: 3-TIER CMA PRICING STRATEGY + SELLER NET PROCEEDS SIMULATOR */}
-      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-4 sm:p-5 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-[#E2E6EC]">
-          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#111827]">
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-4 sm:p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-[#EEE9DF]">
+          <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#2C484B]">
             Recorded CMA Price Recommendations
           </h3>
         </div>
@@ -1098,9 +1098,9 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         </div>
 
         {/* Seller Net Proceeds Simulator */}
-        <div className="pt-4 border-t border-[#E2E6EC] space-y-4">
+        <div className="pt-4 border-t border-[#EEE9DF] space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="font-display text-base font-semibold text-[#111827]">
+            <h4 className="font-display text-base font-semibold text-[#2C484B]">
               Seller Net Proceeds Simulator
             </h4>
           </div>
@@ -1256,7 +1256,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* BOTTOM SAVE ACTION BAR */}
-      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] p-3.5 sm:p-4 space-y-3">
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] p-3.5 sm:p-4 space-y-3">
         {saveErrorMsg && (
           <div className="bg-red-50 border border-red-200 text-red-800 px-3.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium">
             <span>{saveErrorMsg}</span>
@@ -1312,7 +1312,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
       </div>
 
       {/* CHATGPT CMA PROMPT PREVIEW */}
-      <div className="bg-cream border border-[#E2E6EC] rounded-[9px] overflow-hidden">
+      <div className="bg-cream border border-[#E8E3D8] rounded-[9px] overflow-hidden">
         <button
           type="button"
           onClick={() => setShowPromptPreview((prev) => !prev)}
@@ -1332,7 +1332,7 @@ export const SellerPropertyTab: React.FC<SellerPropertyTabProps> = ({
         </button>
 
         {showPromptPreview && (
-          <div className="px-4 sm:px-5 pb-4 pt-1 border-t border-[#E2E6EC]">
+          <div className="px-4 sm:px-5 pb-4 pt-1 border-t border-[#EEE9DF]">
             <pre className="whitespace-pre-wrap font-sans text-xs text-olive-900 bg-tan-50 border border-tan-200 rounded-lg p-3.5 leading-relaxed">
               {cmaPromptText}
             </pre>

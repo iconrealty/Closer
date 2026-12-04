@@ -8,7 +8,7 @@ import {
   compareEscrowTimelines,
 } from '../../utils/escrowTimeline';
 import { formatCurrency, formatPriceRange, getRelativeDaysLabel, formatTimeAgo, formatDate } from '../../utils/formatters';
-import { Phone, MessageSquare, Mail, ArrowUpDown, Filter, Home } from 'lucide-react';
+import { Phone, MessageSquare, Mail, ArrowUpDown, Filter, Users, Home } from 'lucide-react';
 
 interface ContactsTableProps {
   onOpenClient: (client: Client) => void;
@@ -247,6 +247,15 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                   </span>
                 </div>
 
+                {client.hasSecondaryContact && client.secondaryContact && (
+                  <div className="text-xs text-tan-600 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-olive-700 shrink-0" />
+                    <span>
+                      2nd: {client.secondaryContact.firstName} {client.secondaryContact.lastName}
+                    </span>
+                  </div>
+                )}
+
                 <div
                   className="grid grid-cols-3 gap-2 pt-1"
                   onClick={(e) => e.stopPropagation()}
@@ -297,6 +306,7 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                     <ArrowUpDown className="w-3 h-3" />
                   </div>
                 </th>
+                <th className="py-3 px-3 font-semibold">2nd Client</th>
                 <th className="py-3 px-3 font-semibold">Type</th>
                 <th className="py-3 px-3 font-semibold">Stage</th>
                 <th
@@ -341,7 +351,7 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
             <tbody className="divide-y divide-tan-100">
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-tan-500">
+                  <td colSpan={9} className="py-8 text-center text-tan-500">
                     {clients.length === 0
                       ? 'No clients in your account yet. Click Add Client to add your first client.'
                       : 'No clients match the selected filters.'}
@@ -374,6 +384,23 @@ export const ContactsTable: React.FC<ContactsTableProps> = ({ onOpenClient, onOp
                             </div>
                           </div>
                         </div>
+                      </td>
+
+                      {/* 2nd Client Column */}
+                      <td className="py-2.5 px-3">
+                        {client.hasSecondaryContact && client.secondaryContact ? (
+                          <div className="text-[11px]">
+                            <div className="font-medium text-olive-900 flex items-center gap-1">
+                              <Users className="w-3 h-3 text-olive-700 shrink-0" />
+                              <span>{client.secondaryContact.firstName} {client.secondaryContact.lastName}</span>
+                            </div>
+                            <span className="text-[10px] text-tan-500">
+                              {client.secondaryContact.relationship || 'Co-Buyer'}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-tan-300">—</span>
+                        )}
                       </td>
 
                       {/* Type */}
